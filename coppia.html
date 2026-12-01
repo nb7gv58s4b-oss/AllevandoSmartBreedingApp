@@ -30,6 +30,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .newSeasonBox{background:#f5f8f5;border:1px solid #e0e8e2;border-radius:10px;padding:14px;margin:14px 0}
 .newSeasonBox h3{margin-top:0}
 .breeder-hint{margin-top:-8px;margin-bottom:12px;font-size:12px;color:#68776d}
+.search-hint{margin-top:-8px;margin-bottom:10px;font-size:12px;color:#68776d}
 
 /* CONTROLLO CONSANGUINEITA */
 .consanguinityPanel{
@@ -240,6 +241,15 @@ Puoi mantenere i soggetti attuali oppure sostituirli. Le covate già create cons
 
 <form id="breedersForm">
 <h3>Maschio</h3>
+<label for="maschioRicerca">Cerca un maschio</label>
+<input
+id="maschioRicerca"
+type="search"
+autocomplete="off"
+placeholder="Digita il numero dell'anello per cercare..."
+>
+<p class="search-hint">La ricerca filtra i maschi disponibili e i pulli maschi vivi.</p>
+
 <label>Numero anello maschio</label>
 <select id="maschio_anello" required>
 <option value="">Caricamento soggetti disponibili...</option>
@@ -251,6 +261,15 @@ Puoi mantenere i soggetti attuali oppure sostituirli. Le covate già create cons
 <hr>
 
 <h3>Femmina</h3>
+<label for="femminaRicerca">Cerca una femmina</label>
+<input
+id="femminaRicerca"
+type="search"
+autocomplete="off"
+placeholder="Digita il numero dell'anello per cercare..."
+>
+<p class="search-hint">La ricerca filtra le femmine disponibili e le pulli femmine vive.</p>
+
 <label>Numero anello femmina</label>
 <select id="femmina_anello" required>
 <option value="">Caricamento soggetti disponibili...</option>
@@ -802,6 +821,9 @@ async function caricaSoggettiDisponibili(){
 const maschioSelect=$("maschio_anello");
 const femminaSelect=$("femmina_anello");
 
+const maschioPrecedente=maschioSelect.value;
+const femminaPrecedente=femminaSelect.value;
+
 maschioSelect.replaceChildren();
 femminaSelect.replaceChildren();
 
@@ -943,26 +965,49 @@ soggettiFemmine=soggetti
 popolaTendina(
 "maschio_anello",
 soggettiMaschi,
-"Seleziona un maschio disponibile"
+"Seleziona un maschio disponibile",
+$("maschioRicerca").value,
+maschioPrecedente
 );
 
 popolaTendina(
 "femmina_anello",
 soggettiFemmine,
-"Seleziona una femmina disponibile"
+"Seleziona una femmina disponibile",
+$("femminaRicerca").value,
+femminaPrecedente
 );
 
 }
 
-function popolaTendina(id,lista,placeholder){
+function popolaTendina(id,lista,placeholder,ricerca="",valoreSelezionato=""){
 
 const select=$(id);
+const filtro=normalizza(ricerca);
+const selezionato=lista.find(s=>
+normalizza(s.anello)===normalizza(valoreSelezionato)
+)||null;
 
 select.replaceChildren();
 
 select.add(new Option(placeholder,""));
 
-lista.forEach(s=>{
+const filtrati=lista.filter(s=>
+normalizza(s.anello).includes(filtro)
+);
+
+const daMostrare=[...filtrati];
+
+// Mantiene visibile il soggetto già selezionato anche quando
+// non corrisponde al testo digitato nella ricerca.
+if(
+selezionato &&
+!daMostrare.some(s=>normalizza(s.anello)===normalizza(selezionato.anello))
+){
+daMostrare.unshift(selezionato);
+}
+
+daMostrare.forEach(s=>{
 
 let descrizione=s.anello;
 
@@ -982,9 +1027,45 @@ select.add(option);
 
 });
 
-if(lista.length===0){
-select.add(new Option("Nessun soggetto disponibile",""));
+if(daMostrare.length===0){
+
+select.add(new Option(
+lista.length===0
+?"Nessun soggetto disponibile"
+:"Nessun soggetto corrisponde alla ricerca",
+""
+));
+
 }
+
+if(selezionato){
+select.value=selezionato.anello;
+}else{
+select.value="";
+}
+
+}
+
+function filtraTendina(tipo){
+
+const lista=tipo==="maschio"
+?soggettiMaschi
+:soggettiFemmine;
+
+const select=$(tipo+"_anello");
+const valoreSelezionato=select.value;
+
+const placeholder=tipo==="maschio"
+?"Seleziona un maschio disponibile"
+:"Seleziona una femmina disponibile";
+
+popolaTendina(
+tipo+"_anello",
+lista,
+placeholder,
+$(tipo+"Ricerca").value,
+valoreSelezionato
+);
 
 }
 
@@ -1000,6 +1081,14 @@ if(!option||!select.value)return;
 mutazioneInput.value=option.dataset.mutazione||"";
 
 }
+
+$("maschioRicerca").addEventListener("input",()=>{
+filtraTendina("maschio");
+});
+
+$("femminaRicerca").addEventListener("input",()=>{
+filtraTendina("femmina");
+});
 
 $("maschio_anello").addEventListener("change",()=>{
 aggiornaMutazioneDaSelezione("maschio");
@@ -1423,7 +1512,7 @@ male.textContent=
 const female=document.createElement("p");
 
 female.textContent=
-"Femmina: "+(c.femmina_anello||"Non indicata")+
+"Femmina: "+(c.femmina_anello||"Non indicato")+
 " · Mutazione: "+(c.femmina_mutazione||"Non indicata");
 
 parents.append(male,female);

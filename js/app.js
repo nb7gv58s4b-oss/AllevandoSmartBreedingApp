@@ -1,3 +1,4 @@
+
 const client = window.supabaseClient;
 
 const loginForm = document.getElementById("login-form");
@@ -293,28 +294,29 @@ async function caricaDashboard() {
     await caricaPromemoria();
 }
 
+// --------------------------------------------------
+// DASHBOARD: NUMERO SOGGETTI REGISTRATI
+// --------------------------------------------------
+
 async function caricaNumeroSoggetti() {
-    const { data, error } = await client
-        .from("coppie")
-        .select("maschio_anello, femmina_anello");
+    statSoggetti.textContent = "...";
+
+    const { data, error } = await client.rpc(
+        "conta_soggetti_registrati"
+    );
 
     if (error) {
         statSoggetti.textContent = "!";
-        console.error("Errore conteggio soggetti:", error);
+
+        console.error(
+            "Errore conteggio soggetti registrati:",
+            error
+        );
+
         return;
     }
 
-    const anelli = new Set();
-
-    (data || []).forEach(coppia => {
-        const maschio = (coppia.maschio_anello || "").trim();
-        const femmina = (coppia.femmina_anello || "").trim();
-
-        if (maschio) anelli.add(maschio.toLowerCase());
-        if (femmina) anelli.add(femmina.toLowerCase());
-    });
-
-    statSoggetti.textContent = anelli.size;
+    statSoggetti.textContent = data ?? 0;
 }
 
 async function caricaStatisticheStagione() {

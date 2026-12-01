@@ -25,6 +25,10 @@ const ricercaNati = document.getElementById("ricerca-nati");
 const filtroAnnoNati = document.getElementById("filtro-anno-nati");
 const filtroCoppiaNati = document.getElementById("filtro-coppia-nati");
 
+// Nuovo riproduttore
+const formNuovoRiproduttore = document.getElementById("form-nuovo-riproduttore");
+const messaggioNuovoRiproduttore = document.getElementById("nuovo-riproduttore-message");
+
 let coppieArchivio = [];
 let archivioNati = [];
 let annoSelezionato = new Date().getFullYear();
@@ -148,6 +152,75 @@ function creaTabella(classe, intestazioni) {
         tabella,
         tbody
     };
+}
+
+// --------------------------------------------------
+// NUOVO SOGGETTO - ARCHIVIO RIPRODUTTORI
+// --------------------------------------------------
+
+if (formNuovoRiproduttore) {
+    formNuovoRiproduttore.addEventListener("submit", async function(event) {
+        event.preventDefault();
+
+        if (!client) {
+            messaggioNuovoRiproduttore.textContent =
+                "Errore: collegamento Supabase non disponibile.";
+            return;
+        }
+
+        const anello = document.getElementById("nuovo-anello").value.trim();
+        const sesso = document.getElementById("nuovo-sesso").value;
+        const specie = document.getElementById("nuovo-specie").value.trim();
+        const mutazione = document.getElementById("nuovo-mutazione").value.trim();
+        const origine = document.getElementById("nuovo-origine").value.trim();
+
+        if (!anello || !sesso || !specie) {
+            messaggioNuovoRiproduttore.textContent =
+                "Compila numero anello, sesso e specie.";
+            return;
+        }
+
+        messaggioNuovoRiproduttore.textContent =
+            "Registrazione in corso...";
+
+        const { data: sessionData, error: sessionError } =
+            await client.auth.getUser();
+
+        if (sessionError || !sessionData.user) {
+            messaggioNuovoRiproduttore.textContent =
+                "Sessione non valida. Effettua nuovamente l'accesso.";
+            return;
+        }
+
+        const nuovoSoggetto = {
+            user_id: sessionData.user.id,
+            anello: anello,
+            sesso: sesso,
+            specie: specie,
+            mutazione: mutazione || null,
+            origine: origine || "Acquistato"
+        };
+
+        const { error } = await client
+            .from("riproduttori")
+            .insert(nuovoSoggetto);
+
+        if (error) {
+            console.error("Errore registrazione riproduttore:", error);
+
+            messaggioNuovoRiproduttore.textContent =
+                "Errore durante la registrazione: " + error.message;
+
+            return;
+        }
+
+        formNuovoRiproduttore.reset();
+
+        messaggioNuovoRiproduttore.textContent =
+            "Soggetto registrato correttamente nell'archivio Riproduttori.";
+
+        await caricaNumeroSoggetti();
+    });
 }
 
 // --------------------------------------------------

@@ -155,6 +155,20 @@ function creaTabella(classe, intestazioni) {
 }
 
 // --------------------------------------------------
+// ESTRAZIONE ANNO DAL NUMERO DI ANELLO
+// --------------------------------------------------
+
+function estraiAnnoDaAnello(anello) {
+    if (!anello) return null;
+
+    const corrispondenza = String(anello).match(
+        /(?:^|[-\/\s])(19\d{2}|20\d{2})(?=$|[-\/\s])/
+    );
+
+    return corrispondenza ? corrispondenza[1] : null;
+}
+
+// --------------------------------------------------
 // NUOVO SOGGETTO - ARCHIVIO RIPRODUTTORI
 // --------------------------------------------------
 
@@ -609,6 +623,8 @@ async function caricaRegistroNati() {
         }
 
         // 6. PREPARA I SOGGETTI NATI IN ALLEVAMENTO
+        // L'anno viene ricavato dall'anello.
+        // Se non viene trovato, usa l'anno della stagione collegata.
 
         const soggettiNati = tuttiIPulli.map(pullo => {
             const covata = mappaCovate.get(pullo.covata_id) || null;
@@ -624,7 +640,8 @@ async function caricaRegistroNati() {
             return {
                 ...pullo,
                 numero_covata: covata ? covata.numero : null,
-                anno: stagione ? stagione.anno : null,
+                anno: estraiAnnoDaAnello(pullo.anello) ||
+                    (stagione ? String(stagione.anno) : null),
                 coppia_codice: coppia ? coppia.codice : null,
                 coppia_id: coppia ? coppia.id : null,
                 specie: null,
@@ -634,6 +651,7 @@ async function caricaRegistroNati() {
         });
 
         // 7. PREPARA I SOGGETTI REGISTRATI MANUALMENTE
+        // L'anno viene ricavato direttamente dal numero di anello.
 
         const soggettiArchivio = (riproduttori || []).map(soggetto => ({
             id: soggetto.id,
@@ -648,7 +666,7 @@ async function caricaRegistroNati() {
             covata_id: null,
             uovo_id: null,
             numero_covata: null,
-            anno: null,
+            anno: estraiAnnoDaAnello(soggetto.anello),
             coppia_codice: null,
             coppia_id: null,
             note: soggetto.note,

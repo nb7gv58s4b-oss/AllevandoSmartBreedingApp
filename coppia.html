@@ -31,6 +31,62 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .newSeasonBox h3{margin-top:0}
 .breeder-hint{margin-top:-8px;margin-bottom:12px;font-size:12px;color:#68776d}
 
+/* CONTROLLO CONSANGUINEITA */
+.consanguinityPanel{
+background:#f5f8f5;
+border:1px solid #dce7de;
+border-radius:10px;
+padding:15px;
+margin:16px 0;
+}
+.consanguinityPanel h3{margin-top:0}
+.consanguinityStatus{
+padding:11px;
+border-radius:8px;
+margin:10px 0;
+font-size:14px;
+line-height:1.5;
+}
+.consanguinityInfo{
+background:#eef4f0;
+border-left:4px solid #64756a;
+}
+.consanguinityWarning{
+background:#fff7e8;
+border-left:4px solid #d18a16;
+}
+.consanguinityDanger{
+background:#fff0f0;
+border-left:4px solid #c62828;
+}
+.consanguinitySuccess{
+background:#edf8f0;
+border-left:4px solid #168044;
+}
+.consanguinityTable{
+width:100%;
+border-collapse:collapse;
+font-size:13px;
+margin:12px 0;
+}
+.consanguinityTable th,
+.consanguinityTable td{
+text-align:left;
+padding:9px 7px;
+border-bottom:1px solid #dce5de;
+vertical-align:top;
+overflow-wrap:anywhere;
+}
+.consanguinityTable th{
+color:#285b3d;
+}
+.consanguinityCoefficient{
+font-size:17px;
+font-weight:bold;
+margin:12px 0;
+color:#285b3d;
+}
+
 /* SVUOTA SCHEDA */
 .dangerPanel{
 background:#fff5f5;
@@ -75,6 +131,9 @@ font-size:13px;
 .grid{grid-template-columns:1fr}
 .page{padding:10px}
 .panel{padding:15px}
+.consanguinityTable{font-size:12px}
+.consanguinityTable th,
+.consanguinityTable td{padding:7px 4px}
 }
 </style>
 </head>
@@ -204,6 +263,16 @@ Puoi mantenere i soggetti attuali oppure sostituirli. Le covate già create cons
 Selezionando un soggetto, la mutazione registrata viene compilata automaticamente.
 I soggetti già sincronizzati non vengono mostrati due volte.
 </p>
+
+<!-- CONTROLLO GENEALOGICO -->
+<div id="consanguinityPanel" class="consanguinityPanel hidden">
+<h3>Controllo genealogico della coppia</h3>
+<p class="muted">
+Il controllo confronta gli antenati registrati dei due soggetti selezionati.
+Il risultato dipende dalla completezza della genealogia disponibile.
+</p>
+<div id="consanguinityResult" aria-live="polite"></div>
+</div>
 
 <button id="breedersButton" type="submit">Salva riproduttori della stagione</button>
 <p id="breedersMessage"></p>
@@ -352,6 +421,12 @@ let stagioneSelezionata=null;
 let soggettiMaschi=[];
 let soggettiFemmine=[];
 
+let richiestaConsanguineita=0;
+
+// --------------------------------------------------
+// FUNZIONI GENERALI
+// --------------------------------------------------
+
 function message(id,text,cls=""){
 $(id).textContent=text;
 $(id).className=cls;
@@ -395,6 +470,330 @@ return [
 }
 
 // --------------------------------------------------
+// CONTROLLO CONSANGUINEITA
+// --------------------------------------------------
+
+function cercaSoggettoPerAnello(lista,anello){
+
+return lista.find(s=>
+normalizza(s.anello)===normalizza(anello)
+)||null;
+
+}
+
+function mostraStatoConsanguineita(testo,tipo="info"){
+
+const area=$("consanguinityResult");
+
+area.replaceChildren();
+
+const box=document.createElement("div");
+
+box.className="consanguinityStatus consanguinityInfo";
+
+if(tipo==="warning"){
+box.className="consanguinityStatus consanguinityWarning";
+}
+
+if(tipo==="danger"){
+box.className="consanguinityStatus consanguinityDanger";
+}
+
+if(tipo==="success"){
+box.className="consanguinityStatus consanguinitySuccess";
+}
+
+box.textContent=testo;
+
+area.appendChild(box);
+
+}
+
+function aggiungiRigaConsanguineita(tabella,valori){
+
+const tr=document.createElement("tr");
+
+valori.forEach(v=>{
+
+const td=document.createElement("td");
+
+td.textContent=valore(v);
+
+tr.appendChild(td);
+
+});
+
+tabella.appendChild(tr);
+
+}
+
+async function aggiornaControlloConsanguineita(){
+
+const panel=$("consanguinityPanel");
+const area=$("consanguinityResult");
+
+const numeroRichiesta=++richiestaConsanguineita;
+
+const maschioAnello=$("maschio_anello").value.trim();
+const femminaAnello=$("femmina_anello").value.trim();
+
+area.replaceChildren();
+
+if(!maschioAnello||!femminaAnello){
+
+hide("consanguinityPanel");
+
+return;
+
+}
+
+show("consanguinityPanel");
+
+mostraStatoConsanguineita(
+"Controllo genealogico in corso..."
+);
+
+const maschio=cercaSoggettoPerAnello(
+soggettiMaschi,
+maschioAnello
+);
+
+const femmina=cercaSoggettoPerAnello(
+soggettiFemmine,
+femminaAnello
+);
+
+if(!maschio||!femmina){
+
+mostraStatoConsanguineita(
+"Non è stato possibile identificare entrambi i soggetti nell'elenco caricato. Il controllo genealogico non è stato eseguito.",
+"warning"
+);
+
+return;
+
+}
+
+// I pulli non sincronizzati hanno un ID appartenente
+// alla tabella pulli, non alla tabella riproduttori.
+// Non vengono quindi passati alla funzione SQL.
+
+if(maschio.origine!=="Archivio"||femmina.origine!=="Archivio"){
+
+const soggettiDaSincronizzare=[];
+
+if(maschio.origine!=="Archivio"){
+soggettiDaSincronizzare.push("maschio "+maschio.anello);
+}
+
+if(femmina.origine!=="Archivio"){
+soggettiDaSincronizzare.push("femmina "+femmina.anello);
+}
+
+mostraStatoConsanguineita(
+"Controllo genealogico non ancora disponibile: "+
+soggettiDaSincronizzare.join(" e ")+
+" non è ancora sincronizzato nell'archivio dei riproduttori. "+
+"Il salvataggio della stagione resta disponibile.",
+"warning"
+);
+
+return;
+
+}
+
+if(!maschio.id||!femmina.id){
+
+mostraStatoConsanguineita(
+"ID genealogici non disponibili. Il controllo non è stato eseguito.",
+"warning"
+);
+
+return;
+
+}
+
+if(maschio.id===femmina.id){
+
+mostraStatoConsanguineita(
+"I due campi identificano lo stesso soggetto. Seleziona due riproduttori differenti.",
+"danger"
+);
+
+return;
+
+}
+
+const {data,error}=await client.rpc(
+"verifica_consanguineita",
+{
+p_maschio_id:maschio.id,
+p_femmina_id:femmina.id,
+p_generazioni:5
+}
+);
+
+if(numeroRichiesta!==richiestaConsanguineita){
+return;
+}
+
+if(error){
+
+mostraStatoConsanguineita(
+"Errore durante il controllo genealogico: "+error.message,
+"danger"
+);
+
+return;
+
+}
+
+const righe=Array.isArray(data)?data:(data?[data]:[]);
+
+if(righe.length===0){
+
+mostraStatoConsanguineita(
+"Il database non ha restituito risultati. Non è possibile valutare la genealogia.",
+"warning"
+);
+
+return;
+
+}
+
+const riepilogo=righe[0];
+
+const antenatiComuni=righe.filter(r=>r.antenato_id);
+
+const incompleta=riepilogo.genealogia_incompleta===true;
+
+const coefficiente=Number(
+riepilogo.coefficiente_parziale_percentuale||0
+);
+
+const risultato=document.createElement("div");
+
+const coeff=document.createElement("p");
+
+coeff.className="consanguinityCoefficient";
+
+coeff.textContent=
+"Coefficiente parziale documentato: "+
+coefficiente.toFixed(6).replace(".",",")+
+"%";
+
+risultato.appendChild(coeff);
+
+if(antenatiComuni.length){
+
+const avviso=document.createElement("div");
+
+avviso.className="consanguinityStatus consanguinityDanger";
+
+avviso.textContent=
+"ATTENZIONE: sono stati individuati antenati comuni nella genealogia registrata.";
+
+risultato.appendChild(avviso);
+
+const titolo=document.createElement("p");
+
+titolo.innerHTML="<strong>Ant antenati comuni individuati</strong>";
+
+risultato.appendChild(titolo);
+
+const tabella=document.createElement("table");
+
+tabella.className="consanguinityTable";
+
+const intestazione=document.createElement("tr");
+
+[
+"Antentato",
+"Generazioni maschio",
+"Generazioni femmina",
+"Contributo"
+].forEach(testo=>{
+
+const th=document.createElement("th");
+
+th.textContent= testo==="Antentato"?"Antenato":testo;
+
+intestazione.appendChild(th);
+
+});
+
+tabella.appendChild(intestazione);
+
+antenatiComuni.forEach(a=>{
+
+aggiungiRigaConsanguineita(tabella,[
+a.antenato_anello||"Non indicato",
+a.generazioni_dal_maschio,
+a.generazioni_dalla_femmina,
+Number(a.contributo_percentuale||0).toFixed(6).replace(".",",")+"%"
+]);
+
+const dettaglio=document.createElement("tr");
+
+const cella=document.createElement("td");
+
+cella.colSpan=4;
+
+cella.textContent=
+"Maschio: "+a.percorso_maschio+
+" | Femmina: "+a.percorso_femmina;
+
+dettaglio.appendChild(cella);
+
+tabella.appendChild(dettaglio);
+
+});
+
+risultato.appendChild(tabella);
+
+}else{
+
+const nessuno=document.createElement("div");
+
+nessuno.className="consanguinityStatus consanguinityInfo";
+
+nessuno.textContent=
+"Nessun antenato comune individuato nei dati genealogici registrati.";
+
+risultato.appendChild(nessuno);
+
+}
+
+if(incompleta){
+
+const avviso=document.createElement("div");
+
+avviso.className="consanguinityStatus consanguinityWarning";
+
+avviso.textContent=
+"GENEALOGIA INCOMPLETA: mancano informazioni su una o più generazioni. "+
+"Il coefficiente è soltanto parziale e non permette di escludere altra consanguineità.";
+
+risultato.appendChild(avviso);
+
+}else{
+
+const completo=document.createElement("div");
+
+completo.className="consanguinityStatus consanguinitySuccess";
+
+completo.textContent=
+"Le generazioni esaminate risultano complete entro il limite di profondità impostato.";
+
+risultato.appendChild(completo);
+
+}
+
+area.replaceChildren(risultato);
+
+}
+
+// --------------------------------------------------
 // CARICAMENTO SOGGETTI DISPONIBILI
 // --------------------------------------------------
 
@@ -417,8 +816,6 @@ throw new Error("Impossibile identificare l'allevatore autenticato.");
 
 const userId=userData.user.id;
 
-// Recupera i riproduttori dell'allevatore.
-
 const {data:riproduttori,error:riproduttoriError}=await client
 .from("riproduttori")
 .select("id,anello,sesso,mutazione,stato")
@@ -427,8 +824,6 @@ const {data:riproduttori,error:riproduttoriError}=await client
 if(riproduttoriError){
 throw new Error("Errore nel caricamento dell'archivio riproduttori: "+riproduttoriError.message);
 }
-
-// Recupera le coppie appartenenti all'allevatore.
 
 const {data:coppieUtente,error:coppieError}=await client
 .from("coppie")
@@ -445,8 +840,6 @@ const coppiaIds=(coppieUtente||[]).map(c=>c.id);
 
 if(coppiaIds.length){
 
-// Recupera le stagioni delle coppie dell'allevatore.
-
 const {data:anni,error:anniError}=await client
 .from("anni_riproduttivi")
 .select("id")
@@ -460,8 +853,6 @@ const anniIds=(anni||[]).map(a=>a.id);
 
 if(anniIds.length){
 
-// Recupera le covate appartenenti a quelle stagioni.
-
 const {data:covate,error:covateError}=await client
 .from("covate")
 .select("id")
@@ -474,9 +865,6 @@ throw new Error("Errore nel caricamento delle covate: "+covateError.message);
 const covataIds=(covate||[]).map(c=>c.id);
 
 if(covataIds.length){
-
-// Recupera soltanto i pulli non ancora sincronizzati
-// con l'archivio generale dei riproduttori.
 
 const {data:pulliData,error:pulliError}=await client
 .from("pulli")
@@ -495,9 +883,6 @@ pulli=pulliData||[];
 }
 
 }
-
-// Unisce archivio e pulli.
-// L'anello normalizzato impedisce eventuali doppioni.
 
 const mappa=new Map();
 
@@ -532,8 +917,6 @@ const sesso=normalizza(p.sesso);
 if(sesso!=="maschio"&&sesso!=="femmina")return;
 
 const chiave=normalizza(p.anello);
-
-// Se esiste già nell'archivio, non aggiunge un duplicato.
 
 if(mappa.has(chiave))return;
 
@@ -620,14 +1003,16 @@ mutazioneInput.value=option.dataset.mutazione||"";
 
 $("maschio_anello").addEventListener("change",()=>{
 aggiornaMutazioneDaSelezione("maschio");
+aggiornaControlloConsanguineita();
 });
 
 $("femmina_anello").addEventListener("change",()=>{
 aggiornaMutazioneDaSelezione("femmina");
+aggiornaControlloConsanguineita();
 });
 
 // --------------------------------------------------
-// CALCOLO RIEPILOGO PER SVUOTA SCHEDA
+// CARICAMENTO RIEPILOGO PER SVUOTA SCHEDA
 // --------------------------------------------------
 
 function aggiornaRiepilogoSvuotamento(){
@@ -741,6 +1126,8 @@ aggiornaMutazioneDaSelezione("maschio");
 if($("femmina_anello").value){
 aggiornaMutazioneDaSelezione("femmina");
 }
+
+aggiornaControlloConsanguineita();
 
 }
 
@@ -1343,8 +1730,6 @@ aggiornaRiepilogoSvuotamento();
 $("emptySheetForm").reset();
 message("emptySheetMessage","");
 
-// Carica le tendine dei riproduttori e dei pulli.
-
 try{
 
 await caricaSoggettiDisponibili();
@@ -1394,6 +1779,8 @@ $("seasonMessage").textContent="Non ci sono ancora stagioni registrate.";
 hide("breedersForm");
 
 $("covateList").textContent="Non ci sono ancora stagioni registrate.";
+
+hide("consanguinityPanel");
 
 return;
 

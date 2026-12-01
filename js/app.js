@@ -548,6 +548,7 @@ async function caricaRegistroNati() {
         if (erroreRiproduttori) throw erroreRiproduttori;
 
         // 3. RECUPERA LE COVATE DI PROVENIENZA DEI PULLI
+        // INCLUDENDO I COLLEGAMENTI AI DUE GENITORI
 
         const idsCovate = [
             ...new Set(
@@ -562,7 +563,13 @@ async function caricaRegistroNati() {
         if (idsCovate.length > 0) {
             const { data: covate, error: erroreCovate } = await client
                 .from("covate")
-                .select("id, numero, anno_id")
+                .select(`
+                    id,
+                    numero,
+                    anno_id,
+                    maschio_soggetto_id,
+                    femmina_soggetto_id
+                `)
                 .in("id", idsCovate);
 
             if (erroreCovate) throw erroreCovate;
@@ -622,10 +629,37 @@ async function caricaRegistroNati() {
             });
         }
 
-        // 6. PREPARA I SOGGETTI NATI IN ALLEVAMENTO
+        // 6. RECUPERA LA SPECIE DEI GENITORI DAL LORO ARCHIVIO
+
+        const idsGenitori = [
+            ...new Set(
+                [...mappaCovate.values()]
+                    .flatMap(covata => [
+                        covata.maschio_soggetto_id,
+                        covata.femmina_soggetto_id
+                    ])
+                    .filter(Boolean)
+            )
+        ];
+
+        const mappaGenitori = new Map();
+
+        if (idsGenitori.length > 0) {
+            const { data: genitori, error: erroreGenitori } = await client
+                .from("riproduttori")
+                .select("id, specie")
+                .in("id", idsGenitori);
+
+            if (erroreGenitori) throw erroreGenitori;
+
+            (genitori || []).forEach(genitore => {
+                mappaGenitori.set(genitore.id, genitore);
+            });
+        }
+
+        // 7. PREPARA I SOGGETTI NATI IN ALLEVAMENTO
         // ESCLUDE SOLTANTO I PULLI GIA' TRASFERITI.
-        // RESTANO COMUNQUE PRESENTI NELLA TABELLA PULLI
-        // E NELLO STORICO DELLA RISPETTIVA COVATA.
+        // LA SPECIE VIENE RECUPERATA DAI GENITORI DELLA COVATA.
 
         const soggettiNati = tuttiIPulli
             .filter(pullo =>
@@ -642,6 +676,31 @@ async function caricaRegistroNati() {
                     ? mappaCoppie.get(stagione.coppia_id) || null
                     : null;
 
+                const maschio = covata
+                    ? mappaGenitori.get(covata.maschio_soggetto_id) || null
+                    : null;
+
+                const femmina = covata
+                    ? mappaGenitori.get(covata.femmina_soggetto_id) || null
+                    : null;
+
+                const specieMaschio = maschio?.specie?.trim() || "";
+                const specieFemmina = femmina?.specie?.trim() || "";
+
+                let specie = null;
+
+                if (
+                    specieMaschio &&
+                    specieFemmina &&
+                    specieMaschio.toLowerCase() === specieFemmina.toLowerCase()
+                ) {
+                    specie = specieMaschio;
+                } else if (specieMaschio && specieFemmina) {
+                    specie = specieMaschio + " × " + specieFemmina;
+                } else {
+                    specie = specieMaschio || specieFemmina || null;
+                }
+
                 return {
                     ...pullo,
                     numero_covata: covata ? covata.numero : null,
@@ -649,13 +708,13 @@ async function caricaRegistroNati() {
                         (stagione ? String(stagione.anno) : null),
                     coppia_codice: coppia ? coppia.codice : null,
                     coppia_id: coppia ? coppia.id : null,
-                    specie: null,
+                    specie: specie,
                     provenienza: "Nato in allevamento",
                     tipo_record: "nato"
                 };
             });
 
-        // 7. PREPARA I SOGGETTI REGISTRATI MANUALMENTE
+        // 8. PREPARA I SOGGETTI REGISTRATI MANUALMENTE
         // L'anno viene ricavato direttamente dal numero di anello.
 
         const soggettiArchivio = (riproduttori || []).map(soggetto => ({
@@ -681,7 +740,7 @@ async function caricaRegistroNati() {
             tipo_record: "riproduttore"
         }));
 
-        // 8. UNISCE I DUE ARCHIVI NELLA STESSA TABELLA
+        // 9. UNISCE I DUE ARCHIVI NELLA STESSA TABELLA
 
         archivioNati = [
             ...soggettiNati,

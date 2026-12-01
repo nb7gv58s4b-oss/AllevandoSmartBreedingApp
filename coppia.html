@@ -30,7 +30,6 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .newSeasonBox{background:#f5f8f5;border:1px solid #e0e8e2;border-radius:10px;padding:14px;margin:14px 0}
 .newSeasonBox h3{margin-top:0}
 .breeder-hint{margin-top:-8px;margin-bottom:12px;font-size:12px;color:#68776d}
-.search-hint{margin-top:-8px;margin-bottom:10px;font-size:12px;color:#68776d}
 
 /* CONTROLLO CONSANGUINEITA */
 .consanguinityPanel{
@@ -241,14 +240,14 @@ Puoi mantenere i soggetti attuali oppure sostituirli. Le covate già create cons
 
 <form id="breedersForm">
 <h3>Maschio</h3>
-<label for="maschioRicerca">Cerca un maschio</label>
+<label for="maschioSpecie">Specie maschio</label>
 <input
-id="maschioRicerca"
-type="search"
+id="maschioSpecie"
+type="text"
+required
 autocomplete="off"
-placeholder="Digita il numero dell'anello per cercare..."
+placeholder="Scrivi la specie del maschio..."
 >
-<p class="search-hint">La ricerca filtra i maschi disponibili e i pulli maschi vivi.</p>
 
 <label>Numero anello maschio</label>
 <select id="maschio_anello" required>
@@ -261,14 +260,14 @@ placeholder="Digita il numero dell'anello per cercare..."
 <hr>
 
 <h3>Femmina</h3>
-<label for="femminaRicerca">Cerca una femmina</label>
+<label for="femminaSpecie">Specie femmina</label>
 <input
-id="femminaRicerca"
-type="search"
+id="femminaSpecie"
+type="text"
+required
 autocomplete="off"
-placeholder="Digita il numero dell'anello per cercare..."
+placeholder="Scrivi la specie della femmina..."
 >
-<p class="search-hint">La ricerca filtra le femmine disponibili e le pulli femmine vive.</p>
 
 <label>Numero anello femmina</label>
 <select id="femmina_anello" required>
@@ -279,6 +278,7 @@ placeholder="Digita il numero dell'anello per cercare..."
 <input id="femmina_mutazione" type="text" autocomplete="off">
 
 <p class="muted small">
+Le specie dei due soggetti sono indipendenti: possono essere anche diverse, ad esempio per la formazione di ibridi.
 Selezionando un soggetto, la mutazione registrata viene compilata automaticamente.
 I soggetti già sincronizzati non vengono mostrati due volte.
 </p>
@@ -966,7 +966,6 @@ popolaTendina(
 "maschio_anello",
 soggettiMaschi,
 "Seleziona un maschio disponibile",
-$("maschioRicerca").value,
 maschioPrecedente
 );
 
@@ -974,16 +973,15 @@ popolaTendina(
 "femmina_anello",
 soggettiFemmine,
 "Seleziona una femmina disponibile",
-$("femminaRicerca").value,
 femminaPrecedente
 );
 
 }
 
-function popolaTendina(id,lista,placeholder,ricerca="",valoreSelezionato=""){
+function popolaTendina(id,lista,placeholder,valoreSelezionato=""){
 
 const select=$(id);
-const filtro=normalizza(ricerca);
+
 const selezionato=lista.find(s=>
 normalizza(s.anello)===normalizza(valoreSelezionato)
 )||null;
@@ -992,22 +990,7 @@ select.replaceChildren();
 
 select.add(new Option(placeholder,""));
 
-const filtrati=lista.filter(s=>
-normalizza(s.anello).includes(filtro)
-);
-
-const daMostrare=[...filtrati];
-
-// Mantiene visibile il soggetto già selezionato anche quando
-// non corrisponde al testo digitato nella ricerca.
-if(
-selezionato &&
-!daMostrare.some(s=>normalizza(s.anello)===normalizza(selezionato.anello))
-){
-daMostrare.unshift(selezionato);
-}
-
-daMostrare.forEach(s=>{
+lista.forEach(s=>{
 
 let descrizione=s.anello;
 
@@ -1027,14 +1010,9 @@ select.add(option);
 
 });
 
-if(daMostrare.length===0){
+if(lista.length===0){
 
-select.add(new Option(
-lista.length===0
-?"Nessun soggetto disponibile"
-:"Nessun soggetto corrisponde alla ricerca",
-""
-));
+select.add(new Option("Nessun soggetto disponibile",""));
 
 }
 
@@ -1043,29 +1021,6 @@ select.value=selezionato.anello;
 }else{
 select.value="";
 }
-
-}
-
-function filtraTendina(tipo){
-
-const lista=tipo==="maschio"
-?soggettiMaschi
-:soggettiFemmine;
-
-const select=$(tipo+"_anello");
-const valoreSelezionato=select.value;
-
-const placeholder=tipo==="maschio"
-?"Seleziona un maschio disponibile"
-:"Seleziona una femmina disponibile";
-
-popolaTendina(
-tipo+"_anello",
-lista,
-placeholder,
-$(tipo+"Ricerca").value,
-valoreSelezionato
-);
 
 }
 
@@ -1081,14 +1036,6 @@ if(!option||!select.value)return;
 mutazioneInput.value=option.dataset.mutazione||"";
 
 }
-
-$("maschioRicerca").addEventListener("input",()=>{
-filtraTendina("maschio");
-});
-
-$("femminaRicerca").addEventListener("input",()=>{
-filtraTendina("femmina");
-});
 
 $("maschio_anello").addEventListener("change",()=>{
 aggiornaMutazioneDaSelezione("maschio");
@@ -1207,6 +1154,9 @@ $("femmina_anello").value=femmina;
 
 $("maschio_mutazione").value=valore(stagioneSelezionata.maschio_mutazione);
 $("femmina_mutazione").value=valore(stagioneSelezionata.femmina_mutazione);
+
+$("maschioSpecie").value="";
+$("femminaSpecie").value="";
 
 if($("maschio_anello").value){
 aggiornaMutazioneDaSelezione("maschio");
@@ -1361,12 +1311,19 @@ if(!stagioneSelezionata)return;
 
 const maschio=$("maschio_anello").value.trim();
 const maschioMutazione=$("maschio_mutazione").value.trim();
+const maschioSpecie=$("maschioSpecie").value.trim();
 
 const femmina=$("femmina_anello").value.trim();
 const femminaMutazione=$("femmina_mutazione").value.trim();
+const femminaSpecie=$("femminaSpecie").value.trim();
 
 if(!maschio||!femmina){
 message("breedersMessage","Seleziona sia il maschio sia la femmina dalle rispettive tendine.","error");
+return;
+}
+
+if(!maschioSpecie||!femminaSpecie){
+message("breedersMessage","Inserisci la specie del maschio e quella della femmina.","error");
 return;
 }
 
@@ -1389,7 +1346,9 @@ p_anno_id:stagioneId,
 p_maschio_anello:maschio,
 p_maschio_mutazione:maschioMutazione,
 p_femmina_anello:femmina,
-p_femmina_mutazione:femminaMutazione
+p_femmina_mutazione:femminaMutazione,
+p_maschio_specie:maschioSpecie,
+p_femmina_specie:femminaSpecie
 });
 
 button.disabled=false;
@@ -1405,7 +1364,7 @@ message("breedersMessage",data?.errore||"Impossibile salvare i riproduttori.","e
 return;
 }
 
-message("breedersMessage","Riproduttori aggiornati correttamente. Aggiornamento della scheda...","success");
+message("breedersMessage","Riproduttori e specie aggiornati correttamente. Aggiornamento della scheda...","success");
 
 await loadSheet(stagioneId);
 

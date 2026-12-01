@@ -17,7 +17,7 @@ const statUova = document.getElementById("stat-uova");
 const statPulli = document.getElementById("stat-pulli");
 const listaPromemoria = document.getElementById("lista-promemoria");
 
-// Registro generale
+// Registro generale soggetti
 const listaNati = document.getElementById("lista-nati");
 const numeroNati = document.getElementById("numero-nati");
 const messaggioRegistro = document.getElementById("registro-nati-message");
@@ -220,6 +220,14 @@ if (formNuovoRiproduttore) {
             "Soggetto registrato correttamente nell'archivio Riproduttori.";
 
         await caricaNumeroSoggetti();
+
+        // Azzera i filtri per rendere immediatamente visibile
+        // il soggetto appena registrato.
+        ricercaNati.value = "";
+        filtroAnnoNati.value = "";
+        filtroCoppiaNati.value = "";
+
+        await caricaRegistroNati();
     });
 }
 
@@ -286,12 +294,7 @@ async function caricaCoppie() {
     coppieArchivio.forEach(coppia => {
         const riga = document.createElement("tr");
 
-        creaCella(
-            riga,
-            coppia.codice || "Coppia",
-            "table-code"
-        );
-
+        creaCella(riga, coppia.codice || "Coppia", "table-code");
         creaCella(riga, coppia.maschio_anello);
         creaCella(riga, coppia.maschio_mutazione);
         creaCella(riga, coppia.femmina_anello);
@@ -459,7 +462,8 @@ async function caricaStatisticheStagione() {
 }
 
 // --------------------------------------------------
-// REGISTRO GENERALE DEI NATI
+// REGISTRO GENERALE SOGGETTI
+// UNISCE PULLI E RIPRODUTTORI
 // --------------------------------------------------
 
 async function caricaRegistroNati() {
@@ -470,6 +474,8 @@ async function caricaRegistroNati() {
     archivioNati = [];
 
     try {
+        // 1. CARICA TUTTI I PULLI NATI IN ALLEVAMENTO
+
         let tuttiIPulli = [];
         let offset = 0;
         const dimensionePagina = 1000;
@@ -507,18 +513,27 @@ async function caricaRegistroNati() {
             offset += dimensionePagina;
         }
 
-        if (tuttiIPulli.length === 0) {
-            messaggioRegistro.textContent =
-                "Non risultano ancora soggetti nati registrati.";
+        // 2. CARICA I SOGGETTI REGISTRATI NELL'ARCHIVIO RIPRODUTTORI
 
-            numeroNati.textContent = "0 soggetti";
+        const { data: riproduttori, error: erroreRiproduttori } = await client
+            .from("riproduttori")
+            .select(`
+                id,
+                anello,
+                sesso,
+                mutazione,
+                specie,
+                origine,
+                stato,
+                data_nascita,
+                note,
+                created_at
+            `)
+            .order("created_at", { ascending: false });
 
-            popolaFiltriRegistro([]);
+        if (erroreRiproduttori) throw erroreRiproduttori;
 
-            return;
-        }
-
-        // Recupera le covate di provenienza.
+        // 3. RECUPERA LE COVATE DI PROVENIENZA DEI PULLI
 
         const idsCovate = [
             ...new Set(
@@ -543,7 +558,7 @@ async function caricaRegistroNati() {
             });
         }
 
-        // Recupera le stagioni riproduttive.
+        // 4. RECUPERA LE STAGIONI
 
         const idsAnni = [
             ...new Set(
@@ -568,7 +583,7 @@ async function caricaRegistroNati() {
             });
         }
 
-        // Recupera le coppie di provenienza.
+        // 5. RECUPERA LE COPPIE
 
         const idsCoppie = [
             ...new Set(
@@ -593,9 +608,9 @@ async function caricaRegistroNati() {
             });
         }
 
-        // Costruisce l'archivio generale con i riferimenti.
+        // 6. PREPARA I SOGGETTI NATI IN ALLEVAMENTO
 
-        archivioNati = tuttiIPulli.map(pullo => {
+        const soggettiNati = tuttiIPulli.map(pullo => {
             const covata = mappaCovate.get(pullo.covata_id) || null;
 
             const stagione = covata
@@ -611,8 +626,59 @@ async function caricaRegistroNati() {
                 numero_covata: covata ? covata.numero : null,
                 anno: stagione ? stagione.anno : null,
                 coppia_codice: coppia ? coppia.codice : null,
-                coppia_id: coppia ? coppia.id : null
+                coppia_id: coppia ? coppia.id : null,
+                specie: null,
+                provenienza: "Nato in allevamento",
+                tipo_record: "nato"
             };
+        });
+
+        // 7. PREPARA I SOGGETTI REGISTRATI MANUALMENTE
+
+        const soggettiArchivio = (riproduttori || []).map(soggetto => ({
+            id: soggetto.id,
+            anello: soggetto.anello,
+            sesso: soggetto.sesso,
+            mutazione: soggetto.mutazione,
+            specie: soggetto.specie,
+            stato: soggetto.stato,
+            data_nascita: soggetto.data_nascita,
+            data_inanellamento: null,
+            data_svezzamento: null,
+            covata_id: null,
+            uovo_id: null,
+            numero_covata: null,
+            anno: null,
+            coppia_codice: null,
+            coppia_id: null,
+            note: soggetto.note,
+            origine: soggetto.origine,
+            provenienza: soggetto.origine || "Registrato manualmente",
+            created_at: soggetto.created_at,
+            tipo_record: "riproduttore"
+        }));
+
+        // 8. UNISCE I DUE ARCHIVI NELLA STESSA TABELLA
+
+        archivioNati = [
+            ...soggettiNati,
+            ...soggettiArchivio
+        ];
+
+        // Ordina per data di nascita, quando disponibile.
+        // I soggetti senza data vengono ordinati dopo quelli datati.
+
+        archivioNati.sort((a, b) => {
+            if (a.data_nascita && b.data_nascita) {
+                return b.data_nascita.localeCompare(a.data_nascita);
+            }
+
+            if (a.data_nascita) return -1;
+            if (b.data_nascita) return 1;
+
+            return String(b.created_at || "").localeCompare(
+                String(a.created_at || "")
+            );
         });
 
         popolaFiltriRegistro(archivioNati);
@@ -620,7 +686,7 @@ async function caricaRegistroNati() {
         applicaFiltriRegistro();
 
     } catch (error) {
-        console.error("Errore registro generale dei nati:", error);
+        console.error("Errore registro generale soggetti:", error);
 
         numeroNati.textContent = "!";
 
@@ -725,24 +791,27 @@ function applicaFiltriRegistro() {
     const anno = filtroAnnoNati.value;
     const coppia = filtroCoppiaNati.value;
 
-    const filtrati = archivioNati.filter(pullo => {
+    const filtrati = archivioNati.filter(soggetto => {
         const corrispondeTesto = !testo || [
-            pullo.anello,
-            pullo.sesso,
-            pullo.mutazione,
-            pullo.stato,
-            pullo.coppia_codice,
-            pullo.numero_covata,
-            pullo.anno
+            soggetto.anello,
+            soggetto.sesso,
+            soggetto.mutazione,
+            soggetto.specie,
+            soggetto.stato,
+            soggetto.provenienza,
+            soggetto.origine,
+            soggetto.coppia_codice,
+            soggetto.numero_covata,
+            soggetto.anno
         ].some(valore =>
             String(valore || "").toLowerCase().includes(testo)
         );
 
         const corrispondeAnno =
-            !anno || String(pullo.anno) === anno;
+            !anno || String(soggetto.anno) === anno;
 
         const corrispondeCoppia =
-            !coppia || pullo.coppia_id === coppia;
+            !coppia || soggetto.coppia_id === coppia;
 
         return (
             corrispondeTesto &&
@@ -755,7 +824,7 @@ function applicaFiltriRegistro() {
 }
 
 // --------------------------------------------------
-// VISUALIZZAZIONE NATI - TABELLA COMPATTA
+// VISUALIZZAZIONE REGISTRO GENERALE SOGGETTI
 // --------------------------------------------------
 
 function mostraNatiRegistro(elenco) {
@@ -788,7 +857,9 @@ function mostraNatiRegistro(elenco) {
             "Anello",
             "Stato",
             "Sesso",
+            "Specie",
             "Mutazione",
+            "Provenienza",
             "Nascita",
             "Inanellamento",
             "Svezzamento",
@@ -799,43 +870,47 @@ function mostraNatiRegistro(elenco) {
         ]
     );
 
-    elenco.forEach(pullo => {
+    elenco.forEach(soggetto => {
         const riga = document.createElement("tr");
 
         creaCella(
             riga,
-            pullo.anello || "Senza anello",
+            soggetto.anello || "Senza anello",
             "table-code"
         );
 
         const cellaStato = creaCella(
             riga,
-            pullo.stato || "Registrato"
+            soggetto.stato || "Registrato"
         );
 
         const etichettaStato = creaElemento(
             "span",
             "table-status",
-            pullo.stato || "Registrato"
+            soggetto.stato || "Registrato"
         );
 
         cellaStato.replaceChildren(etichettaStato);
 
-        creaCella(riga, pullo.sesso);
-        creaCella(riga, pullo.mutazione);
-        creaCella(riga, formattaData(pullo.data_nascita));
-        creaCella(riga, formattaData(pullo.data_inanellamento));
-        creaCella(riga, formattaData(pullo.data_svezzamento));
-        creaCella(riga, pullo.coppia_codice || "Non disponibile");
-        creaCella(riga, pullo.anno || "Non disponibile");
+        creaCella(riga, soggetto.sesso);
+        creaCella(riga, soggetto.specie);
+        creaCella(riga, soggetto.mutazione);
+        creaCella(riga, soggetto.provenienza);
+        creaCella(riga, formattaData(soggetto.data_nascita));
+        creaCella(riga, formattaData(soggetto.data_inanellamento));
+        creaCella(riga, formattaData(soggetto.data_svezzamento));
+        creaCella(riga, soggetto.coppia_codice || "—");
+        creaCella(riga, soggetto.anno || "—");
+
         creaCella(
             riga,
-            pullo.numero_covata !== null &&
-            pullo.numero_covata !== undefined
-                ? pullo.numero_covata
-                : "Non disponibile"
+            soggetto.numero_covata !== null &&
+            soggetto.numero_covata !== undefined
+                ? soggetto.numero_covata
+                : "—"
         );
-        creaCella(riga, pullo.note || "—");
+
+        creaCella(riga, soggetto.note || "—");
 
         tbody.appendChild(riga);
     });

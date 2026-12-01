@@ -169,6 +169,76 @@
 
         </section>
 
+        <!-- INSERIMENTO SOGGETTI NELL'ARCHIVIO RIPRODUTTORI -->
+
+        <section class="section-block" id="nuovo-riproduttore-section">
+
+            <div class="section-title">
+                <div>
+                    <p class="eyebrow">ARCHIVIO RIPRODUTTORI</p>
+                    <h2>Registra un nuovo soggetto</h2>
+                    <p>Inserisci i soggetti acquistati o provenienti da altri allevamenti nel tuo archivio.</p>
+                </div>
+            </div>
+
+            <form id="form-nuovo-riproduttore">
+
+                <div>
+                    <label for="nuovo-anello">Numero anello</label>
+                    <input
+                        type="text"
+                        id="nuovo-anello"
+                        required
+                        placeholder="Inserisci il numero dell'anello"
+                    >
+                </div>
+
+                <div>
+                    <label for="nuovo-sesso">Sesso</label>
+                    <select id="nuovo-sesso" required>
+                        <option value="">Seleziona il sesso</option>
+                        <option value="Maschio">Maschio</option>
+                        <option value="Femmina">Femmina</option>
+                        <option value="Non determinato">Non determinato</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label for="nuovo-specie">Specie</label>
+                    <input
+                        type="text"
+                        id="nuovo-specie"
+                        required
+                        placeholder="Es. Diamante di Gould"
+                    >
+                </div>
+
+                <div>
+                    <label for="nuovo-mutazione">Mutazione</label>
+                    <input
+                        type="text"
+                        id="nuovo-mutazione"
+                        placeholder="Inserisci la mutazione"
+                    >
+                </div>
+
+                <div>
+                    <label for="nuovo-origine">Provenienza</label>
+                    <input
+                        type="text"
+                        id="nuovo-origine"
+                        placeholder="Es. Acquistato"
+                    >
+                </div>
+
+                <button type="submit">Registra soggetto</button>
+
+                <p id="nuovo-riproduttore-message" role="status"></p>
+
+            </form>
+
+        </section>
+
     </main>
 </div>
 

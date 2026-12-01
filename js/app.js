@@ -235,8 +235,6 @@ if (formNuovoRiproduttore) {
 
         await caricaNumeroSoggetti();
 
-        // Azzera i filtri per rendere immediatamente visibile
-        // il soggetto appena registrato.
         ricercaNati.value = "";
         filtroAnnoNati.value = "";
         filtroCoppiaNati.value = "";
@@ -478,6 +476,8 @@ async function caricaStatisticheStagione() {
 // --------------------------------------------------
 // REGISTRO GENERALE SOGGETTI
 // UNISCE PULLI E RIPRODUTTORI
+// I PULLI TRASFERITI RESTANO NELLO STORICO DELLE COVATE
+// MA NON VENGONO DUPLICATI NEL REGISTRO GENERALE
 // --------------------------------------------------
 
 async function caricaRegistroNati() {
@@ -623,32 +623,37 @@ async function caricaRegistroNati() {
         }
 
         // 6. PREPARA I SOGGETTI NATI IN ALLEVAMENTO
-        // L'anno viene ricavato dall'anello.
-        // Se non viene trovato, usa l'anno della stagione collegata.
+        // ESCLUDE SOLTANTO I PULLI GIA' TRASFERITI.
+        // RESTANO COMUNQUE PRESENTI NELLA TABELLA PULLI
+        // E NELLO STORICO DELLA RISPETTIVA COVATA.
 
-        const soggettiNati = tuttiIPulli.map(pullo => {
-            const covata = mappaCovate.get(pullo.covata_id) || null;
+        const soggettiNati = tuttiIPulli
+            .filter(pullo =>
+                String(pullo.stato || "").trim().toLowerCase() !== "trasferito"
+            )
+            .map(pullo => {
+                const covata = mappaCovate.get(pullo.covata_id) || null;
 
-            const stagione = covata
-                ? mappaAnni.get(covata.anno_id) || null
-                : null;
+                const stagione = covata
+                    ? mappaAnni.get(covata.anno_id) || null
+                    : null;
 
-            const coppia = stagione
-                ? mappaCoppie.get(stagione.coppia_id) || null
-                : null;
+                const coppia = stagione
+                    ? mappaCoppie.get(stagione.coppia_id) || null
+                    : null;
 
-            return {
-                ...pullo,
-                numero_covata: covata ? covata.numero : null,
-                anno: estraiAnnoDaAnello(pullo.anello) ||
-                    (stagione ? String(stagione.anno) : null),
-                coppia_codice: coppia ? coppia.codice : null,
-                coppia_id: coppia ? coppia.id : null,
-                specie: null,
-                provenienza: "Nato in allevamento",
-                tipo_record: "nato"
-            };
-        });
+                return {
+                    ...pullo,
+                    numero_covata: covata ? covata.numero : null,
+                    anno: estraiAnnoDaAnello(pullo.anello) ||
+                        (stagione ? String(stagione.anno) : null),
+                    coppia_codice: coppia ? coppia.codice : null,
+                    coppia_id: coppia ? coppia.id : null,
+                    specie: null,
+                    provenienza: "Nato in allevamento",
+                    tipo_record: "nato"
+                };
+            });
 
         // 7. PREPARA I SOGGETTI REGISTRATI MANUALMENTE
         // L'anno viene ricavato direttamente dal numero di anello.
@@ -682,9 +687,6 @@ async function caricaRegistroNati() {
             ...soggettiNati,
             ...soggettiArchivio
         ];
-
-        // Ordina per data di nascita, quando disponibile.
-        // I soggetti senza data vengono ordinati dopo quelli datati.
 
         archivioNati.sort((a, b) => {
             if (a.data_nascita && b.data_nascita) {

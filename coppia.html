@@ -29,6 +29,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .setup-intro{background:#f5f8f5;border-radius:10px;padding:14px;margin:12px 0}
 .newSeasonBox{background:#f5f8f5;border:1px solid #e0e8e2;border-radius:10px;padding:14px;margin:14px 0}
 .newSeasonBox h3{margin-top:0}
+.breeder-hint{margin-top:-8px;margin-bottom:12px;font-size:12px;color:#68776d}
 
 /* SVUOTA SCHEDA */
 .dangerPanel{
@@ -181,7 +182,10 @@ Puoi mantenere i soggetti attuali oppure sostituirli. Le covate già create cons
 <form id="breedersForm">
 <h3>Maschio</h3>
 <label>Numero anello maschio</label>
-<input id="maschio_anello" type="text" required autocomplete="off">
+<select id="maschio_anello" required>
+<option value="">Caricamento soggetti disponibili...</option>
+</select>
+<p class="breeder-hint">Sono mostrati i maschi disponibili e i pulli maschi vivi del tuo allevamento.</p>
 <label>Mutazione maschio</label>
 <input id="maschio_mutazione" type="text" autocomplete="off">
 
@@ -189,12 +193,16 @@ Puoi mantenere i soggetti attuali oppure sostituirli. Le covate già create cons
 
 <h3>Femmina</h3>
 <label>Numero anello femmina</label>
-<input id="femmina_anello" type="text" required autocomplete="off">
+<select id="femmina_anello" required>
+<option value="">Caricamento soggetti disponibili...</option>
+</select>
+<p class="breeder-hint">Sono mostrate le femmine disponibili e le pulli femmine vive del tuo allevamento.</p>
 <label>Mutazione femmina</label>
 <input id="femmina_mutazione" type="text" autocomplete="off">
 
 <p class="muted small">
-I soggetti già registrati saranno riconosciuti automaticamente. Se inserisci un nuovo anello, il sistema registrerà il nuovo riproduttore nel tuo archivio personale.
+Selezionando un soggetto, la mutazione registrata viene compilata automaticamente.
+I soggetti già sincronizzati non vengono mostrati due volte.
 </p>
 
 <button id="breedersButton" type="submit">Salva riproduttori della stagione</button>
@@ -341,6 +349,9 @@ let coppia=null;
 let stagioni=[];
 let stagioneSelezionata=null;
 
+let soggettiMaschi=[];
+let soggettiFemmine=[];
+
 function message(id,text,cls=""){
 $(id).textContent=text;
 $(id).className=cls;
@@ -363,6 +374,257 @@ if(!v)return "Non indicata";
 const p=v.split("-");
 return p.length===3?p[2]+"/"+p[1]+"/"+p[0]:v;
 }
+
+function normalizza(v){
+return String(v||"").trim().toLowerCase();
+}
+
+function statoEscluso(stato){
+return [
+"venduto",
+"venduta",
+"venduti",
+"vendute",
+"deceduto",
+"deceduta",
+"morto",
+"morta",
+"morti",
+"morte"
+].includes(normalizza(stato));
+}
+
+// --------------------------------------------------
+// CARICAMENTO SOGGETTI DISPONIBILI
+// --------------------------------------------------
+
+async function caricaSoggettiDisponibili(){
+
+const maschioSelect=$("maschio_anello");
+const femminaSelect=$("femmina_anello");
+
+maschioSelect.replaceChildren();
+femminaSelect.replaceChildren();
+
+maschioSelect.add(new Option("Caricamento maschi...", ""));
+femminaSelect.add(new Option("Caricamento femmine...", ""));
+
+const {data:userData,error:userError}=await client.auth.getUser();
+
+if(userError||!userData?.user?.id){
+throw new Error("Impossibile identificare l'allevatore autenticato.");
+}
+
+const userId=userData.user.id;
+
+// Recupera i riproduttori dell'allevatore.
+
+const {data:riproduttori,error:riproduttoriError}=await client
+.from("riproduttori")
+.select("id,anello,sesso,mutazione,stato")
+.eq("user_id",userId);
+
+if(riproduttoriError){
+throw new Error("Errore nel caricamento dell'archivio riproduttori: "+riproduttoriError.message);
+}
+
+// Recupera le coppie appartenenti all'allevatore.
+
+const {data:coppieUtente,error:coppieError}=await client
+.from("coppie")
+.select("id")
+.eq("user_id",userId);
+
+if(coppieError){
+throw new Error("Errore nel caricamento delle coppie: "+coppieError.message);
+}
+
+let pulli=[];
+
+const coppiaIds=(coppieUtente||[]).map(c=>c.id);
+
+if(coppiaIds.length){
+
+// Recupera le stagioni delle coppie dell'allevatore.
+
+const {data:anni,error:anniError}=await client
+.from("anni_riproduttivi")
+.select("id")
+.in("coppia_id",coppiaIds);
+
+if(anniError){
+throw new Error("Errore nel caricamento delle stagioni: "+anniError.message);
+}
+
+const anniIds=(anni||[]).map(a=>a.id);
+
+if(anniIds.length){
+
+// Recupera le covate appartenenti a quelle stagioni.
+
+const {data:covate,error:covateError}=await client
+.from("covate")
+.select("id")
+.in("anno_id",anniIds);
+
+if(covateError){
+throw new Error("Errore nel caricamento delle covate: "+covateError.message);
+}
+
+const covataIds=(covate||[]).map(c=>c.id);
+
+if(covataIds.length){
+
+// Recupera soltanto i pulli non ancora sincronizzati
+// con l'archivio generale dei riproduttori.
+
+const {data:pulliData,error:pulliError}=await client
+.from("pulli")
+.select("id,anello,sesso,mutazione,stato,riproduttore_id")
+.in("covata_id",covataIds)
+.is("riproduttore_id",null);
+
+if(pulliError){
+throw new Error("Errore nel caricamento dei pulli: "+pulliError.message);
+}
+
+pulli=pulliData||[];
+
+}
+
+}
+
+}
+
+// Unisce archivio e pulli.
+// L'anello normalizzato impedisce eventuali doppioni.
+
+const mappa=new Map();
+
+(riproduttori||[]).forEach(r=>{
+
+if(!r.anello||statoEscluso(r.stato))return;
+
+const sesso=normalizza(r.sesso);
+
+if(sesso!=="maschio"&&sesso!=="femmina")return;
+
+const chiave=normalizza(r.anello);
+
+mappa.set(chiave,{
+id:r.id,
+anello:r.anello,
+sesso:r.sesso,
+mutazione:r.mutazione||"",
+origine:"Archivio"
+});
+
+});
+
+(pulli||[]).forEach(p=>{
+
+if(!p.anello||statoEscluso(p.stato))return;
+
+if(normalizza(p.stato)!=="vivo")return;
+
+const sesso=normalizza(p.sesso);
+
+if(sesso!=="maschio"&&sesso!=="femmina")return;
+
+const chiave=normalizza(p.anello);
+
+// Se esiste già nell'archivio, non aggiunge un duplicato.
+
+if(mappa.has(chiave))return;
+
+mappa.set(chiave,{
+id:p.id,
+anello:p.anello,
+sesso:p.sesso,
+mutazione:p.mutazione||"",
+origine:"Pullo"
+});
+
+});
+
+const soggetti=Array.from(mappa.values());
+
+soggettiMaschi=soggetti
+.filter(s=>normalizza(s.sesso)==="maschio")
+.sort((a,b)=>a.anello.localeCompare(b.anello));
+
+soggettiFemmine=soggetti
+.filter(s=>normalizza(s.sesso)==="femmina")
+.sort((a,b)=>a.anello.localeCompare(b.anello));
+
+popolaTendina(
+"maschio_anello",
+soggettiMaschi,
+"Seleziona un maschio disponibile"
+);
+
+popolaTendina(
+"femmina_anello",
+soggettiFemmine,
+"Seleziona una femmina disponibile"
+);
+
+}
+
+function popolaTendina(id,lista,placeholder){
+
+const select=$(id);
+
+select.replaceChildren();
+
+select.add(new Option(placeholder,""));
+
+lista.forEach(s=>{
+
+let descrizione=s.anello;
+
+if(s.mutazione){
+descrizione+=" — "+s.mutazione;
+}
+
+if(s.origine==="Pullo"){
+descrizione+=" (Pullo)";
+}
+
+const option=new Option(descrizione,s.anello);
+
+option.dataset.mutazione=s.mutazione||"";
+
+select.add(option);
+
+});
+
+if(lista.length===0){
+select.add(new Option("Nessun soggetto disponibile",""));
+}
+
+}
+
+function aggiornaMutazioneDaSelezione(tipo){
+
+const select=$(tipo+"_anello");
+const mutazioneInput=$(tipo+"_mutazione");
+
+const option=select.options[select.selectedIndex];
+
+if(!option||!select.value)return;
+
+mutazioneInput.value=option.dataset.mutazione||"";
+
+}
+
+$("maschio_anello").addEventListener("change",()=>{
+aggiornaMutazioneDaSelezione("maschio");
+});
+
+$("femmina_anello").addEventListener("change",()=>{
+aggiornaMutazioneDaSelezione("femmina");
+});
 
 // --------------------------------------------------
 // CALCOLO RIEPILOGO PER SVUOTA SCHEDA
@@ -463,11 +725,22 @@ function caricaCampiRiproduttori(){
 
 if(!stagioneSelezionata)return;
 
-$("maschio_anello").value=valore(stagioneSelezionata.maschio_anello);
-$("maschio_mutazione").value=valore(stagioneSelezionata.maschio_mutazione);
+const maschio=valore(stagioneSelezionata.maschio_anello);
+const femmina=valore(stagioneSelezionata.femmina_anello);
 
-$("femmina_anello").value=valore(stagioneSelezionata.femmina_anello);
+$("maschio_anello").value=maschio;
+$("femmina_anello").value=femmina;
+
+$("maschio_mutazione").value=valore(stagioneSelezionata.maschio_mutazione);
 $("femmina_mutazione").value=valore(stagioneSelezionata.femmina_mutazione);
+
+if($("maschio_anello").value){
+aggiornaMutazioneDaSelezione("maschio");
+}
+
+if($("femmina_anello").value){
+aggiornaMutazioneDaSelezione("femmina");
+}
 
 }
 
@@ -617,7 +890,7 @@ const femmina=$("femmina_anello").value.trim();
 const femminaMutazione=$("femmina_mutazione").value.trim();
 
 if(!maschio||!femmina){
-message("breedersMessage","Inserisci entrambi i numeri di anello.","error");
+message("breedersMessage","Seleziona sia il maschio sia la femmina dalle rispettive tendine.","error");
 return;
 }
 
@@ -801,8 +1074,9 @@ card.appendChild(button);
 area.appendChild(card);
 
 });
-  
+
 }
+
 // --------------------------------------------------
 // SVUOTA SCHEDA - PASSWORD E CONFERMA
 // --------------------------------------------------
@@ -862,8 +1136,6 @@ message(
 
 try{
 
-// Recupera l'account attualmente autenticato.
-
 const {data:userData,error:userError}=await client.auth.getUser();
 
 if(userError||!userData?.user?.email){
@@ -873,8 +1145,6 @@ throw new Error(
 );
 
 }
-
-// Riconferma la password attraverso Supabase Auth.
 
 const {data:authData,error:reauthError}=await client.auth.signInWithPassword({
 
@@ -899,8 +1169,6 @@ throw new Error(
 
 }
 
-// Recupera la sessione aggiornata.
-
 const {data:sessionData,error:sessionError}=await client.auth.getSession();
 
 if(sessionError||!sessionData?.session?.access_token){
@@ -911,8 +1179,6 @@ throw new Error(
 
 }
 
-// Legge i dati del token aggiornato.
-
 const token=sessionData.session.access_token;
 
 const payload=JSON.parse(
@@ -922,8 +1188,6 @@ token.split(".")[1]
 .replace(/_/g,"/")
 )
 );
-
-// Verifica la recente autenticazione tramite password.
 
 const autenticazionePassword=(payload.amr||[]).find(
 metodo=>metodo.method==="password"
@@ -954,8 +1218,6 @@ message(
 "Password verificata. Creazione del backup e svuotamento della scheda..."
 );
 
-// Chiama la funzione SQL con la sessione aggiornata.
-
 const {data,error}=await client.rpc(
 "svuota_scheda_da_tag",
 {
@@ -976,8 +1238,6 @@ data?.messaggio||data?.errore||"Svuotamento non completato."
 );
 
 }
-
-// Pulisce i campi.
 
 $("emptyPassword").value="";
 $("emptyConfirmation").value="";
@@ -1083,7 +1343,21 @@ aggiornaRiepilogoSvuotamento();
 $("emptySheetForm").reset();
 message("emptySheetMessage","");
 
-// Recupera la gabbia salvata direttamente nella tabella coppie.
+// Carica le tendine dei riproduttori e dei pulli.
+
+try{
+
+await caricaSoggettiDisponibili();
+
+}catch(error){
+
+message(
+"globalMessage",
+"Attenzione: impossibile caricare l'elenco dei soggetti disponibili. "+error.message,
+"error"
+);
+
+}
 
 const {data:gabbiaData,error:gabbiaError}=await client
 .from("coppie")

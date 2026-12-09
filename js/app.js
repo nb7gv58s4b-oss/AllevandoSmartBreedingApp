@@ -33,16 +33,333 @@ let coppieArchivio = [];
 let archivioNati = [];
 let annoSelezionato = new Date().getFullYear();
 
+let schermataPrimoAccesso = null;
+let passwordAggiornataInSessione = false;
+
 // --------------------------------------------------
-// LOGIN E SESSIONE
+// LOGIN E PRIMO ACCESSO
 // --------------------------------------------------
 
 function mostraLogin() {
+    if (schermataPrimoAccesso) {
+        schermataPrimoAccesso.remove();
+        schermataPrimoAccesso = null;
+    }
+
+    passwordAggiornataInSessione = false;
+
     loginArea.hidden = false;
     appArea.hidden = true;
 }
 
+function creaSchermataPrimoAccesso(user, messaggioIniziale = "") {
+    loginArea.hidden = true;
+    appArea.hidden = true;
+
+    if (schermataPrimoAccesso) {
+        schermataPrimoAccesso.remove();
+    }
+
+    const contenitore = document.createElement("section");
+
+    contenitore.style.cssText = `
+        max-width: 520px;
+        margin: 60px auto;
+        padding: 30px;
+        background: white;
+        border-radius: 14px;
+        box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+        font-family: Arial, sans-serif;
+        color: #26352c;
+    `;
+
+    const titolo = document.createElement("h2");
+    titolo.textContent = "Imposta la tua nuova password";
+    titolo.style.color = "#285b3d";
+
+    const descrizione = document.createElement("p");
+    descrizione.textContent =
+        "Questo è il tuo primo accesso ad ALLEVANDO Smart Breeding. " +
+        "Per continuare devi sostituire la password provvisoria con una password personale.";
+
+    descrizione.style.lineHeight = "1.5";
+
+    const account = document.createElement("p");
+    account.textContent = "Account: " + (user.email || "");
+    account.style.color = "#68776d";
+    account.style.fontSize = "14px";
+
+    const form = document.createElement("form");
+
+    const labelNuova = document.createElement("label");
+    labelNuova.textContent = "Nuova password";
+    labelNuova.style.display = "block";
+    labelNuova.style.fontWeight = "bold";
+    labelNuova.style.marginTop = "20px";
+
+    const nuovaPassword = document.createElement("input");
+    nuovaPassword.type = "password";
+    nuovaPassword.autocomplete = "new-password";
+    nuovaPassword.required = true;
+    nuovaPassword.minLength = 8;
+    nuovaPassword.style.cssText = `
+        box-sizing: border-box;
+        width: 100%;
+        padding: 12px;
+        margin: 8px 0 16px;
+        border: 1px solid #ccd5ce;
+        border-radius: 8px;
+        font-size: 16px;
+    `;
+
+    const labelConferma = document.createElement("label");
+    labelConferma.textContent = "Conferma la nuova password";
+    labelConferma.style.display = "block";
+    labelConferma.style.fontWeight = "bold";
+
+    const confermaPassword = document.createElement("input");
+    confermaPassword.type = "password";
+    confermaPassword.autocomplete = "new-password";
+    confermaPassword.required = true;
+    confermaPassword.minLength = 8;
+    confermaPassword.style.cssText = nuovaPassword.style.cssText;
+
+    const messaggio = document.createElement("p");
+    messaggio.style.cssText = `
+        min-height: 22px;
+        margin: 12px 0;
+        font-size: 14px;
+        line-height: 1.5;
+    `;
+
+    if (messaggioIniziale) {
+        messaggio.textContent = messaggioIniziale;
+        messaggio.style.color = "#b42318";
+    }
+
+    const pulsante = document.createElement("button");
+    pulsante.type = "submit";
+    pulsante.textContent = "Conferma e accedi";
+    pulsante.style.cssText = `
+        width: 100%;
+        padding: 14px;
+        background: #285b3d;
+        color: white;
+        border: 0;
+        border-radius: 8px;
+        font-size: 16px;
+        font-weight: bold;
+        cursor: pointer;
+    `;
+
+    const nota = document.createElement("p");
+    nota.textContent =
+        "La nuova password deve contenere almeno 8 caratteri. " +
+        "Dopo il cambio potrai utilizzare normalmente il gestionale.";
+
+    nota.style.cssText = `
+        margin-top: 18px;
+        color: #68776d;
+        font-size: 13px;
+        line-height: 1.5;
+    `;
+
+    const pulsanteUscita = document.createElement("button");
+    pulsanteUscita.type = "button";
+    pulsanteUscita.textContent = "Esci dall'account";
+    pulsanteUscita.style.cssText = `
+        width: 100%;
+        padding: 11px;
+        margin-top: 10px;
+        background: #64756a;
+        color: white;
+        border: 0;
+        border-radius: 8px;
+        font-size: 14px;
+        font-weight: bold;
+        cursor: pointer;
+    `;
+
+    form.append(
+        labelNuova,
+        nuovaPassword,
+        labelConferma,
+        confermaPassword,
+        messaggio,
+        pulsante
+    );
+
+    contenitore.append(
+        titolo,
+        descrizione,
+        account,
+        form,
+        nota,
+        pulsanteUscita
+    );
+
+    document.body.appendChild(contenitore);
+
+    schermataPrimoAccesso = contenitore;
+
+    pulsanteUscita.addEventListener("click", async function() {
+        pulsanteUscita.disabled = true;
+
+        const { error } = await client.auth.signOut();
+
+        if (error) {
+            messaggio.textContent =
+                "Errore durante l'uscita: " + error.message;
+            messaggio.style.color = "#b42318";
+            pulsanteUscita.disabled = false;
+            return;
+        }
+
+        passwordAggiornataInSessione = false;
+        mostraLogin();
+    });
+
+    form.addEventListener("submit", async function(event) {
+        event.preventDefault();
+
+        const nuova = nuovaPassword.value;
+        const conferma = confermaPassword.value;
+
+        if (nuova.length < 8) {
+            messaggio.textContent =
+                "La nuova password deve contenere almeno 8 caratteri.";
+            messaggio.style.color = "#b42318";
+            return;
+        }
+
+        if (nuova !== conferma) {
+            messaggio.textContent =
+                "Le due password non coincidono.";
+            messaggio.style.color = "#b42318";
+            return;
+        }
+
+        pulsante.disabled = true;
+        pulsante.textContent = "Aggiornamento in corso...";
+        messaggio.textContent = "";
+
+        try {
+            // Se la password è già stata aggiornata ma la conferma
+            // SQL non è riuscita, non ripetiamo inutilmente l'aggiornamento.
+            if (!passwordAggiornataInSessione) {
+                const { error: updateError } =
+                    await client.auth.updateUser({
+                        password: nuova
+                    });
+
+                if (updateError) {
+                    throw new Error(
+                        "Aggiornamento password non riuscito: " +
+                        updateError.message
+                    );
+                }
+
+                passwordAggiornataInSessione = true;
+            }
+
+            // Conferma lato database del completamento del primo accesso.
+            const { data: completamento, error: completamentoError } =
+                await client.rpc("completa_primo_accesso");
+
+            if (completamentoError) {
+                throw new Error(
+                    "La password è stata aggiornata, ma non è stato " +
+                    "possibile completare la procedura: " +
+                    completamentoError.message
+                );
+            }
+
+            if (!completamento || completamento.successo !== true) {
+                throw new Error(
+                    completamento?.messaggio ||
+                    "Il database non ha confermato il completamento del primo accesso."
+                );
+            }
+
+            // Verifica finale: il database deve autorizzare l'accesso.
+            const { data: deveCambiare, error: verificaError } =
+                await client.rpc("deve_cambiare_password");
+
+            if (verificaError) {
+                throw new Error(
+                    "Impossibile verificare lo stato dell'account: " +
+                    verificaError.message
+                );
+            }
+
+            if (deveCambiare !== false) {
+                throw new Error(
+                    "Il cambio password non risulta ancora completato. " +
+                    "L'accesso al gestionale resta bloccato."
+                );
+            }
+
+            passwordAggiornataInSessione = false;
+
+            schermataPrimoAccesso.remove();
+            schermataPrimoAccesso = null;
+
+            await mostraDashboard(user);
+
+        } catch (error) {
+            messaggio.textContent = error.message;
+            messaggio.style.color = "#b42318";
+
+            pulsante.disabled = false;
+            pulsante.textContent = passwordAggiornataInSessione
+                ? "Riprova a completare la procedura"
+                : "Conferma e accedi";
+        }
+    });
+}
+
 async function mostraUtente(user) {
+    loginArea.hidden = true;
+    appArea.hidden = true;
+
+    // Controllo obbligatorio prima di caricare qualsiasi dato dashboard.
+    const { data: deveCambiare, error } =
+        await client.rpc("deve_cambiare_password");
+
+    if (error) {
+        creaSchermataPrimoAccesso(
+            user,
+            "Non è stato possibile verificare i requisiti di accesso: " +
+            error.message +
+            ". Riprova tra qualche istante."
+        );
+
+        return;
+    }
+
+    if (deveCambiare === true) {
+        creaSchermataPrimoAccesso(user);
+        return;
+    }
+
+    if (deveCambiare !== false) {
+        creaSchermataPrimoAccesso(
+            user,
+            "Stato dell'account non verificabile. L'accesso resta bloccato."
+        );
+
+        return;
+    }
+
+    await mostraDashboard(user);
+}
+
+async function mostraDashboard(user) {
+    if (schermataPrimoAccesso) {
+        schermataPrimoAccesso.remove();
+        schermataPrimoAccesso = null;
+    }
+
     loginArea.hidden = true;
     appArea.hidden = false;
 

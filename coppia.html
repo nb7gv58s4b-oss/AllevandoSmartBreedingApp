@@ -32,27 +32,14 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .breeder-hint{margin-top:-8px;margin-bottom:12px;font-size:12px;color:#68776d}
 
 /* CAMBIO PASSWORD PRIMO ACCESSO */
-.passwordPanel{
-background:#fff;
-border:2px solid #285b3d;
-border-radius:14px;
-padding:20px;
-margin:15px 0;
-}
-.passwordPanel h2{margin-top:0}
 .passwordNotice{
 background:#f5f8f5;
 border-left:4px solid #285b3d;
-border-radius:6px;
-padding:12px;
+border-radius:8px;
+padding:13px;
 margin:14px 0;
 font-size:14px;
 line-height:1.5;
-}
-.passwordMessage{
-font-size:14px;
-font-weight:bold;
-margin-top:12px;
 }
 
 /* CONTROLLO CONSANGUINEITA */
@@ -101,9 +88,7 @@ border-bottom:1px solid #dce5de;
 vertical-align:top;
 overflow-wrap:anywhere;
 }
-.consanguinityTable th{
-color:#285b3d;
-}
+.consanguinityTable th{color:#285b3d}
 .consanguinityCoefficient{
 font-size:17px;
 font-weight:bold;
@@ -138,10 +123,7 @@ margin:14px 0;
 }
 .dangerSummary ul{padding-left:20px;margin-bottom:0}
 .dangerSummary li{margin:7px 0}
-.dangerInput{
-border:1px solid #d9a4a4;
-background:white;
-}
+.dangerInput{border:1px solid #d9a4a4;background:white}
 .dangerMessage{font-size:14px;font-weight:bold;margin-top:12px}
 .dangerNotice{
 background:#fff;
@@ -184,55 +166,46 @@ font-size:13px;
 <p id="loginMessage" class="error"></p>
 </section>
 
-<!-- CAMBIO PASSWORD OBBLIGATORIO -->
-<section id="firstPasswordChange" class="panel passwordPanel hidden">
-<h2>Crea la tua nuova password</h2>
-
-<p>
-Per utilizzare ALLEVANDO Smart Breeding devi sostituire la password provvisoria assegnata al tuo account.
+<section id="changePassword" class="panel hidden">
+<h2>Imposta la tua nuova password</h2>
+<p class="muted">
+Per proteggere il tuo account, prima di utilizzare ALLEVANDO Smart Breeding devi sostituire la password provvisoria.
 </p>
 
 <div class="passwordNotice">
-<strong>Attenzione:</strong>
-fino al completamento di questa operazione non sarà possibile accedere alla scheda della coppia o utilizzare il gestionale.
+<strong>Primo accesso obbligatorio</strong>
+<p>La scheda della coppia e tutte le funzioni del gestionale resteranno bloccate fino al completamento di questa operazione.</p>
 </div>
 
-<form id="firstPasswordForm">
-
-<label for="currentFirstPassword">Password provvisoria attuale</label>
+<form id="changePasswordForm">
+<label for="passwordAttuale">Password provvisoria</label>
 <input
-id="currentFirstPassword"
+id="passwordAttuale"
 type="password"
 required
 autocomplete="current-password"
 >
 
-<label for="newFirstPassword">Nuova password</label>
+<label for="nuovaPassword">Nuova password</label>
 <input
-id="newFirstPassword"
+id="nuovaPassword"
 type="password"
 required
 minlength="8"
 autocomplete="new-password"
-placeholder="Almeno 8 caratteri"
 >
 
-<label for="confirmFirstPassword">Conferma nuova password</label>
+<label for="confermaPassword">Conferma nuova password</label>
 <input
-id="confirmFirstPassword"
+id="confermaPassword"
 type="password"
 required
 minlength="8"
 autocomplete="new-password"
-placeholder="Ripeti la nuova password"
 >
 
-<button id="firstPasswordButton" type="submit">
-Conferma e accedi al gestionale
-</button>
-
-<p id="firstPasswordMessage" class="passwordMessage" aria-live="polite"></p>
-
+<button id="changePasswordButton" type="submit">Conferma e accedi al gestionale</button>
+<p id="changePasswordMessage" aria-live="polite"></p>
 </form>
 </section>
 
@@ -280,7 +253,6 @@ Non verrà creato un duplicato. Il sistema verificherà anche il sesso e lo stat
 </div>
 
 <div class="panel">
-
 <div class="seasonHeader">
 <h2>Stagione riproduttiva</h2>
 <select id="seasonSelect" style="width:auto;min-width:130px"></select>
@@ -303,7 +275,6 @@ Le stagioni precedenti resteranno consultabili nello storico.
 <p id="newSeasonMessage"></p>
 </form>
 </div>
-
 </div>
 
 <div class="panel">
@@ -317,13 +288,7 @@ Puoi mantenere i soggetti attuali oppure sostituirli. Le covate già create cons
 <form id="breedersForm">
 <h3>Maschio</h3>
 <label for="maschioSpecie">Specie maschio</label>
-<input
-id="maschioSpecie"
-type="text"
-required
-autocomplete="off"
-placeholder="Scrivi la specie del maschio..."
->
+<input id="maschioSpecie" type="text" required autocomplete="off" placeholder="Scrivi la specie del maschio...">
 
 <label>Numero anello maschio</label>
 <select id="maschio_anello" required>
@@ -337,13 +302,7 @@ placeholder="Scrivi la specie del maschio..."
 
 <h3>Femmina</h3>
 <label for="femminaSpecie">Specie femmina</label>
-<input
-id="femminaSpecie"
-type="text"
-required
-autocomplete="off"
-placeholder="Scrivi la specie della femmina..."
->
+<input id="femminaSpecie" type="text" required autocomplete="off" placeholder="Scrivi la specie della femmina...">
 
 <label>Numero anello femmina</label>
 <select id="femmina_anello" required>
@@ -402,7 +361,6 @@ Indica la gabbia in cui si trova stabilmente questa coppia. Il dato verrà ripor
 <input id="newData" type="date">
 </div>
 </div>
-
 <button id="newCovataButton" type="submit">Crea covata</button>
 <p id="newCovataMessage"></p>
 </form>
@@ -414,9 +372,7 @@ Indica la gabbia in cui si trova stabilmente questa coppia. Il dato verrà ripor
 </div>
 
 <section id="emptySheetPanel" class="dangerPanel">
-
 <h2>SVUOTA SCHEDA</h2>
-
 <p>
 Questa funzione elimina definitivamente la coppia e tutti i dati
 riproduttivi collegati a questa Smart Card.
@@ -450,39 +406,15 @@ conservato nell'archivio protetto di ALLEVANDO.
 <hr>
 
 <form id="emptySheetForm">
-
 <label for="emptyPassword">Conferma la password del tuo account</label>
-<input
-id="emptyPassword"
-class="dangerInput"
-type="password"
-autocomplete="current-password"
-required
-placeholder="Inserisci la password"
->
+<input id="emptyPassword" class="dangerInput" type="password" autocomplete="current-password" required placeholder="Inserisci la password">
 
 <label for="emptyConfirmation">Digita esattamente SVUOTA COPPIA</label>
-<input
-id="emptyConfirmation"
-class="dangerInput"
-type="text"
-autocomplete="off"
-required
-placeholder="SVUOTA COPPIA"
->
+<input id="emptyConfirmation" class="dangerInput" type="text" autocomplete="off" required placeholder="SVUOTA COPPIA">
 
-<button
-id="emptySheetButton"
-class="dangerButton"
-type="submit"
->
-SVUOTA SCHEDA
-</button>
-
+<button id="emptySheetButton" class="dangerButton" type="submit">SVUOTA SCHEDA</button>
 <p id="emptySheetMessage" class="dangerMessage"></p>
-
 </form>
-
 </section>
 
 </section>
@@ -502,8 +434,6 @@ SVUOTA SCHEDA
 <script>
 (async function(){
 
-"use strict";
-
 const client=window.supabaseClient;
 const params=new URLSearchParams(location.search);
 const codiceTag=params.get("tag");
@@ -513,12 +443,9 @@ const $=id=>document.getElementById(id);
 let coppia=null;
 let stagioni=[];
 let stagioneSelezionata=null;
-
 let soggettiMaschi=[];
 let soggettiFemmine=[];
-
 let richiestaConsanguineita=0;
-let controlloAccessoCompletato=false;
 
 // --------------------------------------------------
 // FUNZIONI GENERALI
@@ -553,191 +480,110 @@ return String(v||"").trim().toLowerCase();
 
 function statoEscluso(stato){
 return [
-"venduto",
-"venduta",
-"venduti",
-"vendute",
-"deceduto",
-"deceduta",
-"morto",
-"morta",
-"morti",
-"morte"
+"venduto","venduta","venduti","vendute",
+"deceduto","deceduta","morto","morta","morti","morte"
 ].includes(normalizza(stato));
 }
 
 // --------------------------------------------------
-// CONTROLLO OBBLIGATORIO PRIMO ACCESSO
+// CONTROLLO PRIMO ACCESSO E CAMBIO PASSWORD
 // --------------------------------------------------
 
 function mostraSoloCambioPassword(){
-
+hide("loading");
 hide("login");
 hide("firstSetup");
 hide("main");
-hide("loading");
-show("firstPasswordChange");
-
+show("changePassword");
 message("globalMessage","");
-
-$("firstPasswordForm").reset();
-
-message(
-"firstPasswordMessage",
-"Devi sostituire la password provvisoria per continuare.",
-""
-);
-
 }
 
-function nascondiCambioPassword(){
-
-hide("firstPasswordChange");
-
-}
-
-async function verificaPrimoAccesso(){
-
-// Il controllo deve riuscire. In caso di errore
-// non viene consentito l'accesso alla scheda.
-
-hide("main");
-hide("firstSetup");
-
-show("loading");
+async function controllaPrimoAccesso(){
 
 const {data,error}=await client.rpc("deve_cambiare_password");
 
 if(error){
-
-hide("loading");
-
-message(
-"globalMessage",
-"Impossibile verificare lo stato della password. Accesso alla scheda bloccato. "+error.message,
-"error"
-);
-
-return false;
-
+throw new Error("Impossibile verificare lo stato della password: "+error.message);
 }
 
-if(data===true){
-
-controlloAccessoCompletato=false;
-
-mostraSoloCambioPassword();
-
-return false;
-
+if(typeof data!=="boolean"){
+throw new Error("Risposta non valida durante la verifica dello stato della password.");
 }
 
-if(data!==false){
-
-hide("loading");
-
-message(
-"globalMessage",
-"Risposta non valida durante la verifica della password. Accesso alla scheda bloccato.",
-"error"
-);
-
-return false;
-
+return data;
 }
 
-controlloAccessoCompletato=true;
+async function gestisciAccesso(){
 
-nascondiCambioPassword();
-
-return true;
-
-}
-
-// --------------------------------------------------
-// INVIO NUOVA PASSWORD ALLA EDGE FUNCTION
-// --------------------------------------------------
-
-$("firstPasswordForm").addEventListener("submit",async e=>{
-
-e.preventDefault();
-
-const passwordAttuale=$("currentFirstPassword").value;
-const nuovaPassword=$("newFirstPassword").value;
-const confermaPassword=$("confirmFirstPassword").value;
-
-if(!passwordAttuale){
-
-message(
-"firstPasswordMessage",
-"Inserisci la password provvisoria attuale.",
-"error"
-);
-
-return;
-
-}
-
-if(nuovaPassword.length<8){
-
-message(
-"firstPasswordMessage",
-"La nuova password deve contenere almeno 8 caratteri.",
-"error"
-);
-
-return;
-
-}
-
-if(nuovaPassword!==confermaPassword){
-
-message(
-"firstPasswordMessage",
-"Le due nuove password non coincidono.",
-"error"
-);
-
-return;
-
-}
-
-if(passwordAttuale===nuovaPassword){
-
-message(
-"firstPasswordMessage",
-"La nuova password deve essere diversa da quella provvisoria.",
-"error"
-);
-
-return;
-
-}
-
-const button=$("firstPasswordButton");
-
-button.disabled=true;
-button.textContent="Aggiornamento password...";
-
-message(
-"firstPasswordMessage",
-"Verifica della password e aggiornamento dell'account..."
-);
+hide("login");
+hide("changePassword");
+hide("firstSetup");
+hide("main");
+show("loading");
+message("globalMessage","");
 
 try{
 
-const {data:sessionData,error:sessionError}=await client.auth.getSession();
+const deveCambiare=await controllaPrimoAccesso();
 
-if(sessionError||!sessionData?.session){
+hide("loading");
 
-throw new Error(
-"Sessione non valida. Effettua nuovamente l'accesso."
-);
+if(deveCambiare){
+mostraSoloCambioPassword();
+return;
+}
+
+await loadSheet();
+
+}catch(error){
+
+hide("loading");
+hide("login");
+hide("changePassword");
+hide("firstSetup");
+hide("main");
+
+message("globalMessage",error.message,"error");
 
 }
 
-// La Edge Function riceve automaticamente il token
-// della sessione tramite il client Supabase.
+}
+
+$("changePasswordForm").addEventListener("submit",async e=>{
+
+e.preventDefault();
+
+const passwordAttuale=$("passwordAttuale").value;
+const nuovaPassword=$("nuovaPassword").value;
+const confermaPassword=$("confermaPassword").value;
+
+if(!passwordAttuale||!nuovaPassword||!confermaPassword){
+message("changePasswordMessage","Compila tutti i campi.","error");
+return;
+}
+
+if(nuovaPassword.length<8){
+message("changePasswordMessage","La nuova password deve contenere almeno 8 caratteri.","error");
+return;
+}
+
+if(nuovaPassword!==confermaPassword){
+message("changePasswordMessage","Le due nuove password non coincidono.","error");
+return;
+}
+
+if(passwordAttuale===nuovaPassword){
+message("changePasswordMessage","La nuova password deve essere diversa da quella provvisoria.","error");
+return;
+}
+
+const button=$("changePasswordButton");
+button.disabled=true;
+button.textContent="Aggiornamento in corso...";
+
+message("changePasswordMessage","Verifica della password e aggiornamento dell'account...");
+
+try{
 
 const {data,error}=await client.functions.invoke(
 "cambia-password-primo-accesso",
@@ -750,110 +596,28 @@ nuovaPassword:nuovaPassword
 );
 
 if(error){
-
-let dettaglio=error.message||"Errore durante il cambio password.";
-
-if(error.context&&typeof error.context.json==="function"){
-
-try{
-
-const risposta=await error.context.json();
-
-if(risposta?.error){
-dettaglio=risposta.error;
-}
-
-}catch(_){}
-
-}
-
-throw new Error(dettaglio);
-
+throw new Error(data?.error||error.message||"Errore durante il cambio della password.");
 }
 
 if(!data||data.success!==true){
-
-throw new Error(
-data?.error||"Il cambio password non è stato completato."
-);
-
+throw new Error(data?.error||"Il cambio della password non è stato completato.");
 }
 
-// La password è stata aggiornata lato server.
-// Chiudiamo la sessione precedente e accediamo
-// nuovamente con la nuova password.
+const deveCambiareAncora=await controllaPrimoAccesso();
 
-message(
-"firstPasswordMessage",
-"Password aggiornata. Nuovo accesso in corso...",
-"success"
-);
-
-const {error:logoutError}=await client.auth.signOut();
-
-if(logoutError){
-
-throw new Error(
-"Password aggiornata, ma non è stato possibile rinnovare la sessione. Ricarica la pagina e accedi con la nuova password."
-);
-
+if(deveCambiareAncora){
+throw new Error("La password è stata aggiornata, ma il profilo risulta ancora bloccato. Contatta l'amministratore.");
 }
 
-const {data:loginData,error:loginError}=await client.auth.signInWithPassword({
+$("changePasswordForm").reset();
 
-email:$("email").value.trim()||(
-await client.auth.getUser()
-).data?.user?.email||"",
-password:nuovaPassword
+message("changePasswordMessage","Password aggiornata correttamente. Apertura del gestionale...","success");
 
-});
-
-if(loginError||!loginData?.session){
-
-// La password è stata modificata lato server,
-// ma il nuovo accesso deve essere ripetuto.
-
-hide("firstPasswordChange");
-show("login");
-
-message(
-"loginMessage",
-"Password aggiornata correttamente. Accedi nuovamente usando la nuova password.",
-"success"
-);
-
-$("password").value="";
-
-return;
-
-}
-
-// Verifica nuovamente il flag sul database.
-// Non si carica la coppia se il controllo fallisce.
-
-const accessoConsentito=await verificaPrimoAccesso();
-
-if(!accessoConsentito){
-
-return;
-
-}
-
-message(
-"globalMessage",
-"Password aggiornata correttamente. Benvenuto in ALLEVANDO Smart Breeding.",
-"success"
-);
-
-await loadSheet();
+await gestisciAccesso();
 
 }catch(error){
 
-message(
-"firstPasswordMessage",
-"Operazione non completata: "+error.message,
-"error"
-);
+message("changePasswordMessage",error.message,"error");
 
 }finally{
 
@@ -869,37 +633,22 @@ button.textContent="Conferma e accedi al gestionale";
 // --------------------------------------------------
 
 function cercaSoggettoPerAnello(lista,anello){
-
-return lista.find(s=>
-normalizza(s.anello)===normalizza(anello)
-)||null;
-
+return lista.find(s=>normalizza(s.anello)===normalizza(anello))||null;
 }
 
 function mostraStatoConsanguineita(testo,tipo="info"){
 
 const area=$("consanguinityResult");
-
 area.replaceChildren();
 
 const box=document.createElement("div");
-
 box.className="consanguinityStatus consanguinityInfo";
 
-if(tipo==="warning"){
-box.className="consanguinityStatus consanguinityWarning";
-}
-
-if(tipo==="danger"){
-box.className="consanguinityStatus consanguinityDanger";
-}
-
-if(tipo==="success"){
-box.className="consanguinityStatus consanguinitySuccess";
-}
+if(tipo==="warning")box.className="consanguinityStatus consanguinityWarning";
+if(tipo==="danger")box.className="consanguinityStatus consanguinityDanger";
+if(tipo==="success")box.className="consanguinityStatus consanguinitySuccess";
 
 box.textContent=testo;
-
 area.appendChild(box);
 
 }
@@ -909,13 +658,9 @@ function aggiungiRigaConsanguineita(tabella,valori){
 const tr=document.createElement("tr");
 
 valori.forEach(v=>{
-
 const td=document.createElement("td");
-
 td.textContent=valore(v);
-
 tr.appendChild(td);
-
 });
 
 tabella.appendChild(tr);
@@ -924,9 +669,7 @@ tabella.appendChild(tr);
 
 async function aggiornaControlloConsanguineita(){
 
-const panel=$("consanguinityPanel");
 const area=$("consanguinityResult");
-
 const numeroRichiesta=++richiestaConsanguineita;
 
 const maschioAnello=$("maschio_anello").value.trim();
@@ -935,51 +678,27 @@ const femminaAnello=$("femmina_anello").value.trim();
 area.replaceChildren();
 
 if(!maschioAnello||!femminaAnello){
-
 hide("consanguinityPanel");
-
 return;
-
 }
 
 show("consanguinityPanel");
+mostraStatoConsanguineita("Controllo genealogico in corso...");
 
-mostraStatoConsanguineita(
-"Controllo genealogico in corso..."
-);
-
-const maschio=cercaSoggettoPerAnello(
-soggettiMaschi,
-maschioAnello
-);
-
-const femmina=cercaSoggettoPerAnello(
-soggettiFemmine,
-femminaAnello
-);
+const maschio=cercaSoggettoPerAnello(soggettiMaschi,maschioAnello);
+const femmina=cercaSoggettoPerAnello(soggettiFemmine,femminaAnello);
 
 if(!maschio||!femmina){
-
-mostraStatoConsanguineita(
-"Non è stato possibile identificare entrambi i soggetti nell'elenco caricato. Il controllo genealogico non è stato eseguito.",
-"warning"
-);
-
+mostraStatoConsanguineita("Non è stato possibile identificare entrambi i soggetti nell'elenco caricato. Il controllo genealogico non è stato eseguito.","warning");
 return;
-
 }
 
 if(maschio.origine!=="Archivio"||femmina.origine!=="Archivio"){
 
 const soggettiDaSincronizzare=[];
 
-if(maschio.origine!=="Archivio"){
-soggettiDaSincronizzare.push("maschio "+maschio.anello);
-}
-
-if(femmina.origine!=="Archivio"){
-soggettiDaSincronizzare.push("femmina "+femmina.anello);
-}
+if(maschio.origine!=="Archivio")soggettiDaSincronizzare.push("maschio "+maschio.anello);
+if(femmina.origine!=="Archivio")soggettiDaSincronizzare.push("femmina "+femmina.anello);
 
 mostraStatoConsanguineita(
 "Controllo genealogico non ancora disponibile: "+
@@ -990,127 +709,70 @@ soggettiDaSincronizzare.join(" e ")+
 );
 
 return;
-
 }
 
 if(!maschio.id||!femmina.id){
-
-mostraStatoConsanguineita(
-"ID genealogici non disponibili. Il controllo non è stato eseguito.",
-"warning"
-);
-
+mostraStatoConsanguineita("ID genealogici non disponibili. Il controllo non è stato eseguito.","warning");
 return;
-
 }
 
 if(maschio.id===femmina.id){
-
-mostraStatoConsanguineita(
-"I due campi identificano lo stesso soggetto. Seleziona due riproduttori differenti.",
-"danger"
-);
-
+mostraStatoConsanguineita("I due campi identificano lo stesso soggetto. Seleziona due riproduttori differenti.","danger");
 return;
-
 }
 
-const {data,error}=await client.rpc(
-"verifica_consanguineita",
-{
+const {data,error}=await client.rpc("verifica_consanguineita",{
 p_maschio_id:maschio.id,
 p_femmina_id:femmina.id,
 p_generazioni:10
-}
-);
+});
 
-if(numeroRichiesta!==richiestaConsanguineita){
-return;
-}
+if(numeroRichiesta!==richiestaConsanguineita)return;
 
 if(error){
-
-mostraStatoConsanguineita(
-"Errore durante il controllo genealogico: "+error.message,
-"danger"
-);
-
+mostraStatoConsanguineita("Errore durante il controllo genealogico: "+error.message,"danger");
 return;
-
 }
 
 const righe=Array.isArray(data)?data:(data?[data]:[]);
 
 if(righe.length===0){
-
-mostraStatoConsanguineita(
-"Il database non ha restituito risultati. Non è possibile valutare la genealogia.",
-"warning"
-);
-
+mostraStatoConsanguineita("Il database non ha restituito risultati. Non è possibile valutare la genealogia.","warning");
 return;
-
 }
 
 const riepilogo=righe[0];
-
 const antenatiComuni=righe.filter(r=>r.antenato_id);
-
 const incompleta=riepilogo.genealogia_incompleta===true;
-
-const coefficiente=Number(
-riepilogo.coefficiente_parziale_percentuale||0
-);
+const coefficiente=Number(riepilogo.coefficiente_parziale_percentuale||0);
 
 const risultato=document.createElement("div");
-
 const coeff=document.createElement("p");
 
 coeff.className="consanguinityCoefficient";
-
-coeff.textContent=
-"Coefficiente parziale documentato: "+
-coefficiente.toFixed(6).replace(".",",")+
-"%";
-
+coeff.textContent="Coefficiente parziale documentato: "+coefficiente.toFixed(6).replace(".",",")+"%";
 risultato.appendChild(coeff);
 
 if(antenatiComuni.length){
 
 const avviso=document.createElement("div");
-
 avviso.className="consanguinityStatus consanguinityDanger";
-
-avviso.textContent=
-"ATTENZIONE: sono stati individuati antenati comuni nella genealogia registrata.";
-
+avviso.textContent="ATTENZIONE: sono stati individuati antenati comuni nella genealogia registrata.";
 risultato.appendChild(avviso);
 
 const titolo=document.createElement("p");
-
-titolo.innerHTML="<strong>Ant antenati comuni individuati</strong>";
-
+titolo.textContent="Antenati comuni individuati";
 risultato.appendChild(titolo);
 
 const tabella=document.createElement("table");
-
 tabella.className="consanguinityTable";
 
 const intestazione=document.createElement("tr");
 
-[
-"Antentato",
-"Generazioni maschio",
-"Generazioni femmina",
-"Contributo"
-].forEach(testo=>{
-
+["Antenato","Generazioni maschio","Generazioni femmina","Contributo"].forEach(testo=>{
 const th=document.createElement("th");
-
-th.textContent= testo==="Antentato"?"Antenato":testo;
-
+th.textContent=testo;
 intestazione.appendChild(th);
-
 });
 
 tabella.appendChild(intestazione);
@@ -1125,17 +787,10 @@ Number(a.contributo_percentuale||0).toFixed(6).replace(".",",")+"%"
 ]);
 
 const dettaglio=document.createElement("tr");
-
 const cella=document.createElement("td");
-
 cella.colSpan=4;
-
-cella.textContent=
-"Maschio: "+a.percorso_maschio+
-" | Femmina: "+a.percorso_femmina;
-
+cella.textContent="Maschio: "+a.percorso_maschio+" | Femmina: "+a.percorso_femmina;
 dettaglio.appendChild(cella);
-
 tabella.appendChild(dettaglio);
 
 });
@@ -1145,12 +800,8 @@ risultato.appendChild(tabella);
 }else{
 
 const nessuno=document.createElement("div");
-
 nessuno.className="consanguinityStatus consanguinityInfo";
-
-nessuno.textContent=
-"Nessun antenato comune individuato nei dati genealogici registrati.";
-
+nessuno.textContent="Nessun antenato comune individuato nei dati genealogici registrati.";
 risultato.appendChild(nessuno);
 
 }
@@ -1158,24 +809,15 @@ risultato.appendChild(nessuno);
 if(incompleta){
 
 const avviso=document.createElement("div");
-
 avviso.className="consanguinityStatus consanguinityWarning";
-
-avviso.textContent=
-"GENEALOGIA INCOMPLETA: mancano informazioni su una o più generazioni. "+
-"Il coefficiente è soltanto parziale e non permette di escludere altra consanguineità.";
-
+avviso.textContent="GENEALOGIA INCOMPLETA: mancano informazioni su una o più generazioni. Il coefficiente è soltanto parziale e non permette di escludere altra consanguineità.";
 risultato.appendChild(avviso);
 
 }else{
 
 const completo=document.createElement("div");
-
 completo.className="consanguinityStatus consanguinitySuccess";
-
-completo.textContent=
-"Le generazioni esaminate risultano complete entro il limite di profondità impostato.";
-
+completo.textContent="Le generazioni esaminate risultano complete entro il limite di profondità impostato.";
 risultato.appendChild(completo);
 
 }
@@ -1199,8 +841,8 @@ const femminaPrecedente=femminaSelect.value;
 maschioSelect.replaceChildren();
 femminaSelect.replaceChildren();
 
-maschioSelect.add(new Option("Caricamento maschi...", ""));
-femminaSelect.add(new Option("Caricamento femmine...", ""));
+maschioSelect.add(new Option("Caricamento maschi...",""));
+femminaSelect.add(new Option("Caricamento femmine...",""));
 
 const {data:userData,error:userError}=await client.auth.getUser();
 
@@ -1229,7 +871,6 @@ throw new Error("Errore nel caricamento delle coppie: "+coppieError.message);
 }
 
 let pulli=[];
-
 const coppiaIds=(coppieUtente||[]).map(c=>c.id);
 
 if(coppiaIds.length){
@@ -1285,12 +926,9 @@ const mappa=new Map();
 if(!r.anello||statoEscluso(r.stato))return;
 
 const sesso=normalizza(r.sesso);
-
 if(sesso!=="maschio"&&sesso!=="femmina")return;
 
-const chiave=normalizza(r.anello);
-
-mappa.set(chiave,{
+mappa.set(normalizza(r.anello),{
 id:r.id,
 anello:r.anello,
 sesso:r.sesso,
@@ -1303,15 +941,12 @@ origine:"Archivio"
 (pulli||[]).forEach(p=>{
 
 if(!p.anello||statoEscluso(p.stato))return;
-
 if(normalizza(p.stato)!=="vivo")return;
 
 const sesso=normalizza(p.sesso);
-
 if(sesso!=="maschio"&&sesso!=="femmina")return;
 
 const chiave=normalizza(p.anello);
-
 if(mappa.has(chiave))return;
 
 mappa.set(chiave,{
@@ -1334,19 +969,8 @@ soggettiFemmine=soggetti
 .filter(s=>normalizza(s.sesso)==="femmina")
 .sort((a,b)=>a.anello.localeCompare(b.anello));
 
-popolaTendina(
-"maschio_anello",
-soggettiMaschi,
-"Seleziona un maschio disponibile",
-maschioPrecedente
-);
-
-popolaTendina(
-"femmina_anello",
-soggettiFemmine,
-"Seleziona una femmina disponibile",
-femminaPrecedente
-);
+popolaTendina("maschio_anello",soggettiMaschi,"Seleziona un maschio disponibile",maschioPrecedente);
+popolaTendina("femmina_anello",soggettiFemmine,"Seleziona una femmina disponibile",femminaPrecedente);
 
 }
 
@@ -1354,45 +978,26 @@ function popolaTendina(id,lista,placeholder,valoreSelezionato=""){
 
 const select=$(id);
 
-const selezionato=lista.find(s=>
-normalizza(s.anello)===normalizza(valoreSelezionato)
-)||null;
+const selezionato=lista.find(s=>normalizza(s.anello)===normalizza(valoreSelezionato))||null;
 
 select.replaceChildren();
-
 select.add(new Option(placeholder,""));
 
 lista.forEach(s=>{
 
 let descrizione=s.anello;
-
-if(s.mutazione){
-descrizione+=" — "+s.mutazione;
-}
-
-if(s.origine==="Pullo"){
-descrizione+=" (Pullo)";
-}
+if(s.mutazione)descrizione+=" — "+s.mutazione;
+if(s.origine==="Pullo")descrizione+=" (Pullo)";
 
 const option=new Option(descrizione,s.anello);
-
 option.dataset.mutazione=s.mutazione||"";
-
 select.add(option);
 
 });
 
-if(lista.length===0){
+if(lista.length===0)select.add(new Option("Nessun soggetto disponibile",""));
 
-select.add(new Option("Nessun soggetto disponibile",""));
-
-}
-
-if(selezionato){
-select.value=selezionato.anello;
-}else{
-select.value="";
-}
+select.value=selezionato?selezionato.anello:"";
 
 }
 
@@ -1400,11 +1005,9 @@ function aggiornaMutazioneDaSelezione(tipo){
 
 const select=$(tipo+"_anello");
 const mutazioneInput=$(tipo+"_mutazione");
-
 const option=select.options[select.selectedIndex];
 
 if(!option||!select.value)return;
-
 mutazioneInput.value=option.dataset.mutazione||"";
 
 }
@@ -1420,13 +1023,12 @@ aggiornaControlloConsanguineita();
 });
 
 // --------------------------------------------------
-// CARICAMENTO RIEPILOGO PER SVUOTA SCHEDA
+// RIEPILOGO SVUOTAMENTO
 // --------------------------------------------------
 
 function aggiornaRiepilogoSvuotamento(){
 
 const numeroStagioni=stagioni.length;
-
 let numeroCovate=0;
 let numeroUova=0;
 let numeroPulli=0;
@@ -1434,7 +1036,6 @@ let numeroPulli=0;
 stagioni.forEach(s=>{
 
 const covate=s.covate||[];
-
 numeroCovate+=covate.length;
 
 covate.forEach(c=>{
@@ -1459,11 +1060,6 @@ $("firstSetupForm").addEventListener("submit",async e=>{
 
 e.preventDefault();
 
-if(!controlloAccessoCompletato){
-message("setupMessage","Devi prima completare la verifica della password.","error");
-return;
-}
-
 const maschioAnello=$("setupMaschioAnello").value.trim();
 const maschioMutazione=$("setupMaschioMutazione").value.trim();
 const femminaAnello=$("setupFemminaAnello").value.trim();
@@ -1480,7 +1076,6 @@ return;
 }
 
 const button=$("setupButton");
-
 button.disabled=true;
 button.textContent="Configurazione in corso...";
 
@@ -1508,7 +1103,6 @@ return;
 }
 
 message("setupMessage","Coppia creata correttamente. Apertura della scheda...","success");
-
 $("firstSetupForm").reset();
 
 await loadSheet();
@@ -1535,13 +1129,8 @@ $("femmina_mutazione").value=valore(stagioneSelezionata.femmina_mutazione);
 $("maschioSpecie").value="";
 $("femminaSpecie").value="";
 
-if($("maschio_anello").value){
-aggiornaMutazioneDaSelezione("maschio");
-}
-
-if($("femmina_anello").value){
-aggiornaMutazioneDaSelezione("femmina");
-}
+if($("maschio_anello").value)aggiornaMutazioneDaSelezione("maschio");
+if($("femmina_anello").value)aggiornaMutazioneDaSelezione("femmina");
 
 aggiornaControlloConsanguineita();
 
@@ -1549,35 +1138,25 @@ aggiornaControlloConsanguineita();
 
 function renderSeason(){
 
-stagioneSelezionata=
-stagioni.find(s=>s.id===$("seasonSelect").value)||null;
-
+stagioneSelezionata=stagioni.find(s=>s.id===$("seasonSelect").value)||null;
 if(!stagioneSelezionata)return;
 
-$("seasonMessage").textContent=
-"Stagione riproduttiva "+stagioneSelezionata.anno;
+$("seasonMessage").textContent="Stagione riproduttiva "+stagioneSelezionata.anno;
 
 caricaCampiRiproduttori();
-
 message("breedersMessage","");
 message("newCovataMessage","");
-
 renderCovate();
 
 }
 
 // --------------------------------------------------
-// CREAZIONE NUOVA STAGIONE RIPRODUTTIVA
+// CREAZIONE NUOVA STAGIONE
 // --------------------------------------------------
 
 $("newSeasonForm").addEventListener("submit",async e=>{
 
 e.preventDefault();
-
-if(!controlloAccessoCompletato){
-message("newSeasonMessage","Accesso non autorizzato.","error");
-return;
-}
 
 if(!coppia){
 message("newSeasonMessage","La coppia non è stata caricata.","error");
@@ -1598,25 +1177,16 @@ if(stagioneEsistente){
 $("seasonSelect").value=stagioneEsistente.id;
 renderSeason();
 
-message(
-"newSeasonMessage",
-"La stagione "+anno+" esiste già. È stata selezionata quella esistente.",
-"error"
-);
-
+message("newSeasonMessage","La stagione "+anno+" esiste già. È stata selezionata quella esistente.","error");
 return;
 
 }
 
 const button=$("newSeasonButton");
-
 button.disabled=true;
 button.textContent="Creazione in corso...";
 
-message(
-"newSeasonMessage",
-"Creazione della nuova stagione vuota..."
-);
+message("newSeasonMessage","Creazione della nuova stagione vuota...");
 
 const {data,error}=await client.rpc("crea_anno_riproduttivo",{
 p_coppia_id:coppia.id,
@@ -1627,73 +1197,42 @@ button.disabled=false;
 button.textContent="Crea nuova stagione";
 
 if(error){
-
-message(
-"newSeasonMessage",
-"Errore durante la creazione della stagione: "+error.message,
-"error"
-);
-
+message("newSeasonMessage","Errore durante la creazione della stagione: "+error.message,"error");
 return;
-
 }
 
 if(!data){
-
-message(
-"newSeasonMessage",
-"Supabase non ha restituito l'identificativo della stagione.",
-"error"
-);
-
+message("newSeasonMessage","Supabase non ha restituito l'identificativo della stagione.","error");
 return;
-
 }
 
-const nuovaStagioneId=data;
-
 $("newSeasonForm").reset();
+await loadSheet(data);
 
-await loadSheet(nuovaStagioneId);
-
-const stagioneCreata=stagioni.find(s=>s.id===nuovaStagioneId);
+const stagioneCreata=stagioni.find(s=>s.id===data);
 
 if(stagioneCreata){
 
-$("seasonSelect").value=nuovaStagioneId;
+$("seasonSelect").value=data;
 renderSeason();
 
-message(
-"newSeasonMessage",
-"Stagione "+anno+" creata e selezionata correttamente. Ora assegna i riproduttori prima di creare nuove covate.",
-"success"
-);
+message("newSeasonMessage","Stagione "+anno+" creata e selezionata correttamente. Ora assegna i riproduttori prima di creare nuove covate.","success");
 
 }else{
 
-message(
-"newSeasonMessage",
-"La nuova stagione non compare ancora nell'elenco. Ricarica la scheda e verifica.",
-"error"
-);
+message("newSeasonMessage","La nuova stagione non compare ancora nell'elenco. Ricarica la scheda e verifica.","error");
 
 }
 
 });
 
 // --------------------------------------------------
-// SALVATAGGIO RIPRODUTTORI DELLA STAGIONE
+// SALVATAGGIO RIPRODUTTORI
 // --------------------------------------------------
 
 $("breedersForm").addEventListener("submit",async e=>{
 
 e.preventDefault();
-
-if(!controlloAccessoCompletato){
-message("breedersMessage","Accesso non autorizzato.","error");
-return;
-}
-
 if(!stagioneSelezionata)return;
 
 const maschio=$("maschio_anello").value.trim();
@@ -1720,7 +1259,6 @@ return;
 }
 
 const button=$("breedersButton");
-
 button.disabled=true;
 button.textContent="Salvataggio in corso...";
 
@@ -1752,28 +1290,20 @@ return;
 }
 
 message("breedersMessage","Riproduttori e specie aggiornati correttamente. Aggiornamento della scheda...","success");
-
 await loadSheet(stagioneId);
 
 });
 
 // --------------------------------------------------
-// SALVATAGGIO GABBIA DELLA COPPIA
+// SALVATAGGIO GABBIA
 // --------------------------------------------------
 
 $("cageForm").addEventListener("submit",async e=>{
 
 e.preventDefault();
-
-if(!controlloAccessoCompletato){
-message("cageMessage","Accesso non autorizzato.","error");
-return;
-}
-
 if(!coppia)return;
 
 const gabbia=$("pairCage").value.trim();
-
 const button=$("cageButton");
 
 button.disabled=true;
@@ -1802,7 +1332,6 @@ return;
 }
 
 coppia.gabbia=data.gabbia||"";
-
 $("pairCage").value=valore(coppia.gabbia);
 
 message("cageMessage","Gabbia salvata correttamente. Le prossime covate useranno questa gabbia.","success");
@@ -1816,90 +1345,59 @@ message("cageMessage","Gabbia salvata correttamente. Le prossime covate useranno
 function renderCovate(){
 
 const area=$("covateList");
-
 area.replaceChildren();
 
 if(!stagioneSelezionata||!stagioneSelezionata.covate||!stagioneSelezionata.covate.length){
-
 area.textContent="Nessuna covata registrata per questa stagione.";
-
 return;
-
 }
 
 stagioneSelezionata.covate.forEach(c=>{
 
 const card=document.createElement("div");
-
 card.className="covataCard";
 
 const title=document.createElement("h3");
-
 title.textContent="Covata n. "+c.numero;
-
 card.appendChild(title);
 
 const info=document.createElement("p");
-
 info.className="muted";
-
 info.textContent=
 "Gabbia: "+(c.gabbia||"Non indicata")+
 " · Deposizione: "+dataIt(c.data_deposizione)+
 " · Stato: "+(c.stato||"Da definire");
-
 card.appendChild(info);
 
 const parents=document.createElement("div");
-
 parents.className="parentSnapshot";
 
 const male=document.createElement("p");
-
-male.textContent=
-"Maschio: "+(c.maschio_anello||"Non indicato")+
-" · Mutazione: "+(c.maschio_mutazione||"Non indicata");
+male.textContent="Maschio: "+(c.maschio_anello||"Non indicato")+" · Mutazione: "+(c.maschio_mutazione||"Non indicata");
 
 const female=document.createElement("p");
-
-female.textContent=
-"Femmina: "+(c.femmina_anello||"Non indicato")+
-" · Mutazione: "+(c.femmina_mutazione||"Non indicata");
+female.textContent="Femmina: "+(c.femmina_anello||"Non indicato")+" · Mutazione: "+(c.femmina_mutazione||"Non indicata");
 
 parents.append(male,female);
-
 card.appendChild(parents);
 
 const eggs=document.createElement("p");
-
 eggs.textContent="Uova: "+(c.uova?.length||0);
-
 card.appendChild(eggs);
 
 const chicks=document.createElement("p");
-
 chicks.textContent="Pulli: "+(c.pulli?.length||0);
-
 card.appendChild(chicks);
 
 const button=document.createElement("button");
-
 button.type="button";
-
 button.textContent="Apri covata";
 
 button.addEventListener("click",()=>{
-
-if(!controlloAccessoCompletato)return;
-
-location.href="./covata.html?tag="+
-encodeURIComponent(codiceTag)+
-"&covata="+encodeURIComponent(c.id);
-
+location.href="./covata.html?tag="+encodeURIComponent(codiceTag)+"&covata="+encodeURIComponent(c.id);
 });
 
 card.appendChild(button);
-
 area.appendChild(card);
 
 });
@@ -1907,197 +1405,105 @@ area.appendChild(card);
 }
 
 // --------------------------------------------------
-// SVUOTA SCHEDA - PASSWORD E CONFERMA
+// SVUOTA SCHEDA
 // --------------------------------------------------
 
 $("emptySheetForm").addEventListener("submit",async e=>{
 
 e.preventDefault();
 
-if(!controlloAccessoCompletato){
-message("emptySheetMessage","Accesso non autorizzato.","error");
-return;
-}
-
 if(!coppia||!codiceTag){
-
-message(
-"emptySheetMessage",
-"Impossibile identificare la coppia o la Smart Card.",
-"error"
-);
-
+message("emptySheetMessage","Impossibile identificare la coppia o la Smart Card.","error");
 return;
-
 }
 
 const password=$("emptyPassword").value;
 const conferma=$("emptyConfirmation").value;
 
 if(!password){
-
-message(
-"emptySheetMessage",
-"Inserisci la password del tuo account.",
-"error"
-);
-
+message("emptySheetMessage","Inserisci la password del tuo account.","error");
 return;
-
 }
 
 if(conferma!=="SVUOTA COPPIA"){
-
-message(
-"emptySheetMessage",
-"La frase di conferma non è corretta. Digita esattamente SVUOTA COPPIA.",
-"error"
-);
-
+message("emptySheetMessage","La frase di conferma non è corretta. Digita esattamente SVUOTA COPPIA.","error");
 return;
-
 }
 
 const button=$("emptySheetButton");
-
 button.disabled=true;
 button.textContent="Verifica e svuotamento in corso...";
 
-message(
-"emptySheetMessage",
-"Verifica della password..."
-);
+message("emptySheetMessage","Verifica della password...");
 
 try{
 
 const {data:userData,error:userError}=await client.auth.getUser();
 
 if(userError||!userData?.user?.email){
-
-throw new Error(
-"Impossibile verificare l'account autenticato. Effettua nuovamente l'accesso."
-);
-
+throw new Error("Impossibile verificare l'account autenticato. Effettua nuovamente l'accesso.");
 }
 
 const {data:authData,error:reauthError}=await client.auth.signInWithPassword({
-
 email:userData.user.email,
 password:password
-
 });
 
 if(reauthError){
-
-throw new Error(
-"Password non corretta. Svuotamento annullato."
-);
-
+throw new Error("Password non corretta. Svuotamento annullato.");
 }
 
 if(!authData?.session?.access_token){
-
-throw new Error(
-"Supabase non ha restituito una nuova sessione autenticata."
-);
-
+throw new Error("Supabase non ha restituito una nuova sessione autenticata.");
 }
 
 const {data:sessionData,error:sessionError}=await client.auth.getSession();
 
 if(sessionError||!sessionData?.session?.access_token){
-
-throw new Error(
-"Impossibile recuperare la sessione aggiornata."
-);
-
+throw new Error("Impossibile recuperare la sessione aggiornata.");
 }
 
 const token=sessionData.session.access_token;
 
-const payload=JSON.parse(
-atob(
-token.split(".")[1]
-.replace(/-/g,"+")
-.replace(/_/g,"/")
-)
-);
+const payload=JSON.parse(atob(token.split(".")[1].replace(/-/g,"+").replace(/_/g,"/")));
 
-const autenticazionePassword=(payload.amr||[]).find(
-metodo=>metodo.method==="password"
-);
+const autenticazionePassword=(payload.amr||[]).find(metodo=>metodo.method==="password");
 
 if(!autenticazionePassword||!autenticazionePassword.timestamp){
-
-throw new Error(
-"Supabase non conferma una recente autenticazione tramite password."
-);
-
+throw new Error("Supabase non conferma una recente autenticazione tramite password.");
 }
 
-const secondiTrascorsi=
-Math.floor(Date.now()/1000)-
-Number(autenticazionePassword.timestamp);
+const secondiTrascorsi=Math.floor(Date.now()/1000)-Number(autenticazionePassword.timestamp);
 
 if(secondiTrascorsi<0||secondiTrascorsi>300){
-
-throw new Error(
-"La riconferma della password non risulta recente. Ripeti l'operazione."
-);
-
+throw new Error("La riconferma della password non risulta recente. Ripeti l'operazione.");
 }
 
-message(
-"emptySheetMessage",
-"Password verificata. Creazione del backup e svuotamento della scheda..."
-);
+message("emptySheetMessage","Password verificata. Creazione del backup e svuotamento della scheda...");
 
-const {data,error}=await client.rpc(
-"svuota_scheda_da_tag",
-{
-p_codice:codiceTag
-}
-);
+const {data,error}=await client.rpc("svuota_scheda_da_tag",{p_codice:codiceTag});
 
-if(error){
-
-throw new Error(error.message);
-
-}
+if(error)throw new Error(error.message);
 
 if(!data||data.successo!==true){
-
-throw new Error(
-data?.messaggio||data?.errore||"Svuotamento non completato."
-);
-
+throw new Error(data?.messaggio||data?.errore||"Svuotamento non completato.");
 }
 
 $("emptyPassword").value="";
 $("emptyConfirmation").value="";
 
-message(
-"globalMessage",
-"Scheda svuotata correttamente. Backup creato. La Smart Card è pronta per una nuova configurazione.",
-"success"
-);
+message("globalMessage","Scheda svuotata correttamente. Backup creato. La Smart Card è pronta per una nuova configurazione.","success");
 
 coppia=null;
 stagioni=[];
 stagioneSelezionata=null;
 
 hide("main");
-
 await loadSheet();
 
 }catch(error){
 
-message(
-"emptySheetMessage",
-"Operazione non completata: "+error.message,
-"error"
-);
-
+message("emptySheetMessage","Operazione non completata: "+error.message,"error");
 $("emptyPassword").value="";
 
 }finally{
@@ -2115,27 +1521,13 @@ button.textContent="SVUOTA SCHEDA";
 
 async function loadSheet(seasonIdDaRipristinare=null){
 
-if(!controlloAccessoCompletato){
-
-hide("main");
-hide("firstSetup");
-
-message(
-"globalMessage",
-"Devi prima completare la verifica della password.",
-"error"
-);
-
-return;
-
-}
-
 hide("loading");
 hide("main");
 hide("firstSetup");
+hide("login");
+hide("changePassword");
 
 show("loading");
-
 message("globalMessage","");
 
 const {data,error}=await client.rpc("apri_coppia_da_tag",{
@@ -2145,45 +1537,30 @@ p_codice:codiceTag
 hide("loading");
 
 if(error){
-
 hide("main");
 hide("firstSetup");
-
 message("globalMessage",error.message,"error");
-
 return;
-
 }
 
 if(data&&data.successo===true&&data.stato==="da_configurare"){
-
 hide("main");
-
 show("firstSetup");
-
 message("globalMessage","");
-
 return;
-
 }
 
 if(!data||!data.successo||!data.coppia){
-
 hide("main");
 hide("firstSetup");
-
 message("globalMessage",data?.errore||"Scheda non trovata o non autorizzata.","error");
-
 return;
-
 }
 
 hide("firstSetup");
-
 show("main");
 
 coppia=data.coppia;
-
 stagioni=data.stagioni||[];
 
 aggiornaRiepilogoSvuotamento();
@@ -2192,17 +1569,9 @@ $("emptySheetForm").reset();
 message("emptySheetMessage","");
 
 try{
-
 await caricaSoggettiDisponibili();
-
 }catch(error){
-
-message(
-"globalMessage",
-"Attenzione: impossibile caricare l'elenco dei soggetti disponibili. "+error.message,
-"error"
-);
-
+message("globalMessage","Attenzione: impossibile caricare l'elenco dei soggetti disponibili. "+error.message,"error");
 }
 
 const {data:gabbiaData,error:gabbiaError}=await client
@@ -2212,23 +1581,16 @@ const {data:gabbiaData,error:gabbiaError}=await client
 .maybeSingle();
 
 if(gabbiaError){
-
 message("globalMessage","Attenzione: impossibile leggere la gabbia della coppia. "+gabbiaError.message,"error");
-
 coppia.gabbia="";
-
 }else{
-
 coppia.gabbia=gabbiaData?.gabbia||"";
-
 }
 
 $("pairCage").value=valore(coppia.gabbia);
-
 message("cageMessage","");
 
 $("pairTitle").textContent="Coppia "+(coppia.codice||"");
-
 $("pairCode").textContent="Codice identificativo: "+coppia.id;
 
 $("seasonSelect").replaceChildren();
@@ -2236,13 +1598,9 @@ $("seasonSelect").replaceChildren();
 if(stagioni.length===0){
 
 $("seasonMessage").textContent="Non ci sono ancora stagioni registrate.";
-
 hide("breedersForm");
-
 $("covateList").textContent="Non ci sono ancora stagioni registrate.";
-
 hide("consanguinityPanel");
-
 return;
 
 }
@@ -2250,15 +1608,10 @@ return;
 show("breedersForm");
 
 stagioni.forEach(s=>{
-
 const option=document.createElement("option");
-
 option.value=s.id;
-
 option.textContent=s.anno;
-
 $("seasonSelect").appendChild(option);
-
 });
 
 const stagioneDaAprire=
@@ -2267,7 +1620,6 @@ seasonIdDaRipristinare&&stagioni.some(s=>s.id===seasonIdDaRipristinare)
 :stagioni[0].id;
 
 $("seasonSelect").value=stagioneDaAprire;
-
 renderSeason();
 
 }
@@ -2280,59 +1632,36 @@ $("newCovataForm").addEventListener("submit",async e=>{
 
 e.preventDefault();
 
-if(!controlloAccessoCompletato){
-message("newCovataMessage","Accesso non autorizzato.","error");
-return;
-}
-
 if(!stagioneSelezionata){
-
 message("newCovataMessage","Seleziona una stagione.","error");
-
 return;
-
 }
 
 const numero=Number($("newNumero").value);
-
 const dataDeposizione=$("newData").value;
-
 const gabbiaCoppia=valore(coppia?.gabbia).trim();
 
 if(!Number.isInteger(numero)||numero<1){
-
 message("newCovataMessage","Inserisci un numero covata valido.","error");
-
 return;
-
 }
 
 if(!stagioneSelezionata.maschio_anello||!stagioneSelezionata.femmina_anello){
-
 message("newCovataMessage","Prima di creare una covata devi assegnare sia il maschio sia la femmina alla stagione.","error");
-
 return;
-
 }
 
 if(stagioneSelezionata.covate?.some(c=>Number(c.numero)===numero)){
-
 message("newCovataMessage","Questo numero di covata esiste già nella stagione.","error");
-
 return;
-
 }
 
 if(dataDeposizione&&Number(dataDeposizione.slice(0,4))!==Number(stagioneSelezionata.anno)){
-
 message("newCovataMessage","La data di deposizione deve appartenere all'anno selezionato.","error");
-
 return;
-
 }
 
 const button=$("newCovataButton");
-
 button.disabled=true;
 button.textContent="Creazione in corso...";
 
@@ -2352,23 +1681,16 @@ button.disabled=false;
 button.textContent="Crea covata";
 
 if(error){
-
 message("newCovataMessage","Errore: "+error.message,"error");
-
 return;
-
 }
 
 if(!result||result.successo!==true){
-
 message("newCovataMessage",result?.errore||"Impossibile creare la covata.","error");
-
 return;
-
 }
 
 $("newCovataForm").reset();
-
 message("newCovataMessage","Covata creata correttamente. Genitori storici e gabbia salvati.","success");
 
 await loadSheet(stagioneId);
@@ -2388,7 +1710,6 @@ $("seasonSelect").addEventListener("change",renderSeason);
 $("loginForm").addEventListener("submit",async e=>{
 
 e.preventDefault();
-
 message("loginMessage","Accesso in corso...");
 
 const {error}=await client.auth.signInWithPassword({
@@ -2397,24 +1718,11 @@ password:$("password").value
 });
 
 if(error){
-
 message("loginMessage",error.message,"error");
-
 return;
-
 }
 
-const accessoConsentito=await verificaPrimoAccesso();
-
-if(!accessoConsentito){
-
-return;
-
-}
-
-hide("login");
-
-await loadSheet();
+await gestisciAccesso();
 
 });
 
@@ -2425,9 +1733,7 @@ await loadSheet();
 if(!client){
 
 hide("loading");
-
 message("globalMessage","Connessione Supabase non inizializzata.","error");
-
 return;
 
 }
@@ -2435,9 +1741,7 @@ return;
 if(!codiceTag){
 
 hide("loading");
-
 message("globalMessage","Codice NFC mancante nel collegamento.","error");
-
 return;
 
 }
@@ -2447,27 +1751,14 @@ const {data:sessionData,error:sessionError}=await client.auth.getSession();
 hide("loading");
 
 if(sessionError){
-
 message("globalMessage",sessionError.message,"error");
-
 return;
-
 }
 
 if(!sessionData.session){
-
 show("login");
-
 }else{
-
-const accessoConsentito=await verificaPrimoAccesso();
-
-if(accessoConsentito){
-
-await loadSheet();
-
-}
-
+await gestisciAccesso();
 }
 
 })();

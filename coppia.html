@@ -31,6 +31,30 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .newSeasonBox h3{margin-top:0}
 .breeder-hint{margin-top:-8px;margin-bottom:12px;font-size:12px;color:#68776d}
 
+/* CAMBIO PASSWORD PRIMO ACCESSO */
+.passwordPanel{
+background:#fff;
+border:2px solid #285b3d;
+border-radius:14px;
+padding:20px;
+margin:15px 0;
+}
+.passwordPanel h2{margin-top:0}
+.passwordNotice{
+background:#f5f8f5;
+border-left:4px solid #285b3d;
+border-radius:6px;
+padding:12px;
+margin:14px 0;
+font-size:14px;
+line-height:1.5;
+}
+.passwordMessage{
+font-size:14px;
+font-weight:bold;
+margin-top:12px;
+}
+
 /* CONTROLLO CONSANGUINEITA */
 .consanguinityPanel{
 background:#f5f8f5;
@@ -160,6 +184,58 @@ font-size:13px;
 <p id="loginMessage" class="error"></p>
 </section>
 
+<!-- CAMBIO PASSWORD OBBLIGATORIO -->
+<section id="firstPasswordChange" class="panel passwordPanel hidden">
+<h2>Crea la tua nuova password</h2>
+
+<p>
+Per utilizzare ALLEVANDO Smart Breeding devi sostituire la password provvisoria assegnata al tuo account.
+</p>
+
+<div class="passwordNotice">
+<strong>Attenzione:</strong>
+fino al completamento di questa operazione non sarà possibile accedere alla scheda della coppia o utilizzare il gestionale.
+</div>
+
+<form id="firstPasswordForm">
+
+<label for="currentFirstPassword">Password provvisoria attuale</label>
+<input
+id="currentFirstPassword"
+type="password"
+required
+autocomplete="current-password"
+>
+
+<label for="newFirstPassword">Nuova password</label>
+<input
+id="newFirstPassword"
+type="password"
+required
+minlength="8"
+autocomplete="new-password"
+placeholder="Almeno 8 caratteri"
+>
+
+<label for="confirmFirstPassword">Conferma nuova password</label>
+<input
+id="confirmFirstPassword"
+type="password"
+required
+minlength="8"
+autocomplete="new-password"
+placeholder="Ripeti la nuova password"
+>
+
+<button id="firstPasswordButton" type="submit">
+Conferma e accedi al gestionale
+</button>
+
+<p id="firstPasswordMessage" class="passwordMessage" aria-live="polite"></p>
+
+</form>
+</section>
+
 <section id="firstSetup" class="panel hidden">
 <h2>Configura la tua prima coppia</h2>
 <p class="muted">
@@ -283,7 +359,6 @@ Selezionando un soggetto, la mutazione registrata viene compilata automaticament
 I soggetti già sincronizzati non vengono mostrati due volte.
 </p>
 
-<!-- CONTROLLO GENEALOGICO -->
 <div id="consanguinityPanel" class="consanguinityPanel hidden">
 <h3>Controllo genealogico della coppia</h3>
 <p class="muted">
@@ -427,6 +502,8 @@ SVUOTA SCHEDA
 <script>
 (async function(){
 
+"use strict";
+
 const client=window.supabaseClient;
 const params=new URLSearchParams(location.search);
 const codiceTag=params.get("tag");
@@ -441,6 +518,7 @@ let soggettiMaschi=[];
 let soggettiFemmine=[];
 
 let richiestaConsanguineita=0;
+let controlloAccessoCompletato=false;
 
 // --------------------------------------------------
 // FUNZIONI GENERALI
@@ -487,6 +565,304 @@ return [
 "morte"
 ].includes(normalizza(stato));
 }
+
+// --------------------------------------------------
+// CONTROLLO OBBLIGATORIO PRIMO ACCESSO
+// --------------------------------------------------
+
+function mostraSoloCambioPassword(){
+
+hide("login");
+hide("firstSetup");
+hide("main");
+hide("loading");
+show("firstPasswordChange");
+
+message("globalMessage","");
+
+$("firstPasswordForm").reset();
+
+message(
+"firstPasswordMessage",
+"Devi sostituire la password provvisoria per continuare.",
+""
+);
+
+}
+
+function nascondiCambioPassword(){
+
+hide("firstPasswordChange");
+
+}
+
+async function verificaPrimoAccesso(){
+
+// Il controllo deve riuscire. In caso di errore
+// non viene consentito l'accesso alla scheda.
+
+hide("main");
+hide("firstSetup");
+
+show("loading");
+
+const {data,error}=await client.rpc("deve_cambiare_password");
+
+if(error){
+
+hide("loading");
+
+message(
+"globalMessage",
+"Impossibile verificare lo stato della password. Accesso alla scheda bloccato. "+error.message,
+"error"
+);
+
+return false;
+
+}
+
+if(data===true){
+
+controlloAccessoCompletato=false;
+
+mostraSoloCambioPassword();
+
+return false;
+
+}
+
+if(data!==false){
+
+hide("loading");
+
+message(
+"globalMessage",
+"Risposta non valida durante la verifica della password. Accesso alla scheda bloccato.",
+"error"
+);
+
+return false;
+
+}
+
+controlloAccessoCompletato=true;
+
+nascondiCambioPassword();
+
+return true;
+
+}
+
+// --------------------------------------------------
+// INVIO NUOVA PASSWORD ALLA EDGE FUNCTION
+// --------------------------------------------------
+
+$("firstPasswordForm").addEventListener("submit",async e=>{
+
+e.preventDefault();
+
+const passwordAttuale=$("currentFirstPassword").value;
+const nuovaPassword=$("newFirstPassword").value;
+const confermaPassword=$("confirmFirstPassword").value;
+
+if(!passwordAttuale){
+
+message(
+"firstPasswordMessage",
+"Inserisci la password provvisoria attuale.",
+"error"
+);
+
+return;
+
+}
+
+if(nuovaPassword.length<8){
+
+message(
+"firstPasswordMessage",
+"La nuova password deve contenere almeno 8 caratteri.",
+"error"
+);
+
+return;
+
+}
+
+if(nuovaPassword!==confermaPassword){
+
+message(
+"firstPasswordMessage",
+"Le due nuove password non coincidono.",
+"error"
+);
+
+return;
+
+}
+
+if(passwordAttuale===nuovaPassword){
+
+message(
+"firstPasswordMessage",
+"La nuova password deve essere diversa da quella provvisoria.",
+"error"
+);
+
+return;
+
+}
+
+const button=$("firstPasswordButton");
+
+button.disabled=true;
+button.textContent="Aggiornamento password...";
+
+message(
+"firstPasswordMessage",
+"Verifica della password e aggiornamento dell'account..."
+);
+
+try{
+
+const {data:sessionData,error:sessionError}=await client.auth.getSession();
+
+if(sessionError||!sessionData?.session){
+
+throw new Error(
+"Sessione non valida. Effettua nuovamente l'accesso."
+);
+
+}
+
+// La Edge Function riceve automaticamente il token
+// della sessione tramite il client Supabase.
+
+const {data,error}=await client.functions.invoke(
+"cambia-password-primo-accesso",
+{
+body:{
+passwordAttuale:passwordAttuale,
+nuovaPassword:nuovaPassword
+}
+}
+);
+
+if(error){
+
+let dettaglio=error.message||"Errore durante il cambio password.";
+
+if(error.context&&typeof error.context.json==="function"){
+
+try{
+
+const risposta=await error.context.json();
+
+if(risposta?.error){
+dettaglio=risposta.error;
+}
+
+}catch(_){}
+
+}
+
+throw new Error(dettaglio);
+
+}
+
+if(!data||data.success!==true){
+
+throw new Error(
+data?.error||"Il cambio password non è stato completato."
+);
+
+}
+
+// La password è stata aggiornata lato server.
+// Chiudiamo la sessione precedente e accediamo
+// nuovamente con la nuova password.
+
+message(
+"firstPasswordMessage",
+"Password aggiornata. Nuovo accesso in corso...",
+"success"
+);
+
+const {error:logoutError}=await client.auth.signOut();
+
+if(logoutError){
+
+throw new Error(
+"Password aggiornata, ma non è stato possibile rinnovare la sessione. Ricarica la pagina e accedi con la nuova password."
+);
+
+}
+
+const {data:loginData,error:loginError}=await client.auth.signInWithPassword({
+
+email:$("email").value.trim()||(
+await client.auth.getUser()
+).data?.user?.email||"",
+password:nuovaPassword
+
+});
+
+if(loginError||!loginData?.session){
+
+// La password è stata modificata lato server,
+// ma il nuovo accesso deve essere ripetuto.
+
+hide("firstPasswordChange");
+show("login");
+
+message(
+"loginMessage",
+"Password aggiornata correttamente. Accedi nuovamente usando la nuova password.",
+"success"
+);
+
+$("password").value="";
+
+return;
+
+}
+
+// Verifica nuovamente il flag sul database.
+// Non si carica la coppia se il controllo fallisce.
+
+const accessoConsentito=await verificaPrimoAccesso();
+
+if(!accessoConsentito){
+
+return;
+
+}
+
+message(
+"globalMessage",
+"Password aggiornata correttamente. Benvenuto in ALLEVANDO Smart Breeding.",
+"success"
+);
+
+await loadSheet();
+
+}catch(error){
+
+message(
+"firstPasswordMessage",
+"Operazione non completata: "+error.message,
+"error"
+);
+
+}finally{
+
+button.disabled=false;
+button.textContent="Conferma e accedi al gestionale";
+
+}
+
+});
 
 // --------------------------------------------------
 // CONTROLLO CONSANGUINEITA
@@ -592,10 +968,6 @@ mostraStatoConsanguineita(
 return;
 
 }
-
-// I pulli non sincronizzati hanno un ID appartenente
-// alla tabella pulli, non alla tabella riproduttori.
-// Non vengono quindi passati alla funzione SQL.
 
 if(maschio.origine!=="Archivio"||femmina.origine!=="Archivio"){
 
@@ -1087,6 +1459,11 @@ $("firstSetupForm").addEventListener("submit",async e=>{
 
 e.preventDefault();
 
+if(!controlloAccessoCompletato){
+message("setupMessage","Devi prima completare la verifica della password.","error");
+return;
+}
+
 const maschioAnello=$("setupMaschioAnello").value.trim();
 const maschioMutazione=$("setupMaschioMutazione").value.trim();
 const femminaAnello=$("setupFemminaAnello").value.trim();
@@ -1196,6 +1573,11 @@ renderCovate();
 $("newSeasonForm").addEventListener("submit",async e=>{
 
 e.preventDefault();
+
+if(!controlloAccessoCompletato){
+message("newSeasonMessage","Accesso non autorizzato.","error");
+return;
+}
 
 if(!coppia){
 message("newSeasonMessage","La coppia non è stata caricata.","error");
@@ -1307,6 +1689,11 @@ $("breedersForm").addEventListener("submit",async e=>{
 
 e.preventDefault();
 
+if(!controlloAccessoCompletato){
+message("breedersMessage","Accesso non autorizzato.","error");
+return;
+}
+
 if(!stagioneSelezionata)return;
 
 const maschio=$("maschio_anello").value.trim();
@@ -1377,6 +1764,11 @@ await loadSheet(stagioneId);
 $("cageForm").addEventListener("submit",async e=>{
 
 e.preventDefault();
+
+if(!controlloAccessoCompletato){
+message("cageMessage","Accesso non autorizzato.","error");
+return;
+}
 
 if(!coppia)return;
 
@@ -1498,6 +1890,8 @@ button.textContent="Apri covata";
 
 button.addEventListener("click",()=>{
 
+if(!controlloAccessoCompletato)return;
+
 location.href="./covata.html?tag="+
 encodeURIComponent(codiceTag)+
 "&covata="+encodeURIComponent(c.id);
@@ -1519,6 +1913,11 @@ area.appendChild(card);
 $("emptySheetForm").addEventListener("submit",async e=>{
 
 e.preventDefault();
+
+if(!controlloAccessoCompletato){
+message("emptySheetMessage","Accesso non autorizzato.","error");
+return;
+}
 
 if(!coppia||!codiceTag){
 
@@ -1716,10 +2115,24 @@ button.textContent="SVUOTA SCHEDA";
 
 async function loadSheet(seasonIdDaRipristinare=null){
 
+if(!controlloAccessoCompletato){
+
+hide("main");
+hide("firstSetup");
+
+message(
+"globalMessage",
+"Devi prima completare la verifica della password.",
+"error"
+);
+
+return;
+
+}
+
 hide("loading");
 hide("main");
 hide("firstSetup");
-hide("login");
 
 show("loading");
 
@@ -1867,6 +2280,11 @@ $("newCovataForm").addEventListener("submit",async e=>{
 
 e.preventDefault();
 
+if(!controlloAccessoCompletato){
+message("newCovataMessage","Accesso non autorizzato.","error");
+return;
+}
+
 if(!stagioneSelezionata){
 
 message("newCovataMessage","Seleziona una stagione.","error");
@@ -1986,6 +2404,14 @@ return;
 
 }
 
+const accessoConsentito=await verificaPrimoAccesso();
+
+if(!accessoConsentito){
+
+return;
+
+}
+
 hide("login");
 
 await loadSheet();
@@ -2034,7 +2460,13 @@ show("login");
 
 }else{
 
+const accessoConsentito=await verificaPrimoAccesso();
+
+if(accessoConsentito){
+
 await loadSheet();
+
+}
 
 }
 

@@ -34,7 +34,6 @@ let archivioNati = [];
 let annoSelezionato = new Date().getFullYear();
 
 let schermataPrimoAccesso = null;
-let passwordAggiornataInSessione = false;
 
 // --------------------------------------------------
 // LOGIN E PRIMO ACCESSO
@@ -45,8 +44,6 @@ function mostraLogin() {
         schermataPrimoAccesso.remove();
         schermataPrimoAccesso = null;
     }
-
-    passwordAggiornataInSessione = false;
 
     loginArea.hidden = false;
     appArea.hidden = true;
@@ -91,18 +88,18 @@ function creaSchermataPrimoAccesso(user, messaggioIniziale = "") {
 
     const form = document.createElement("form");
 
-    const labelNuova = document.createElement("label");
-    labelNuova.textContent = "Nuova password";
-    labelNuova.style.display = "block";
-    labelNuova.style.fontWeight = "bold";
-    labelNuova.style.marginTop = "20px";
+    // PASSWORD ATTUALE
+    const labelAttuale = document.createElement("label");
+    labelAttuale.textContent = "Password provvisoria / attuale";
+    labelAttuale.style.display = "block";
+    labelAttuale.style.fontWeight = "bold";
+    labelAttuale.style.marginTop = "20px";
 
-    const nuovaPassword = document.createElement("input");
-    nuovaPassword.type = "password";
-    nuovaPassword.autocomplete = "new-password";
-    nuovaPassword.required = true;
-    nuovaPassword.minLength = 8;
-    nuovaPassword.style.cssText = `
+    const passwordAttuale = document.createElement("input");
+    passwordAttuale.type = "password";
+    passwordAttuale.autocomplete = "current-password";
+    passwordAttuale.required = true;
+    passwordAttuale.style.cssText = `
         box-sizing: border-box;
         width: 100%;
         padding: 12px;
@@ -112,6 +109,20 @@ function creaSchermataPrimoAccesso(user, messaggioIniziale = "") {
         font-size: 16px;
     `;
 
+    // NUOVA PASSWORD
+    const labelNuova = document.createElement("label");
+    labelNuova.textContent = "Nuova password";
+    labelNuova.style.display = "block";
+    labelNuova.style.fontWeight = "bold";
+
+    const nuovaPassword = document.createElement("input");
+    nuovaPassword.type = "password";
+    nuovaPassword.autocomplete = "new-password";
+    nuovaPassword.required = true;
+    nuovaPassword.minLength = 8;
+    nuovaPassword.style.cssText = passwordAttuale.style.cssText;
+
+    // CONFERMA PASSWORD
     const labelConferma = document.createElement("label");
     labelConferma.textContent = "Conferma la nuova password";
     labelConferma.style.display = "block";
@@ -122,7 +133,7 @@ function creaSchermataPrimoAccesso(user, messaggioIniziale = "") {
     confermaPassword.autocomplete = "new-password";
     confermaPassword.required = true;
     confermaPassword.minLength = 8;
-    confermaPassword.style.cssText = nuovaPassword.style.cssText;
+    confermaPassword.style.cssText = passwordAttuale.style.cssText;
 
     const messaggio = document.createElement("p");
     messaggio.style.cssText = `
@@ -181,6 +192,8 @@ function creaSchermataPrimoAccesso(user, messaggioIniziale = "") {
     `;
 
     form.append(
+        labelAttuale,
+        passwordAttuale,
         labelNuova,
         nuovaPassword,
         labelConferma,
@@ -215,15 +228,22 @@ function creaSchermataPrimoAccesso(user, messaggioIniziale = "") {
             return;
         }
 
-        passwordAggiornataInSessione = false;
         mostraLogin();
     });
 
     form.addEventListener("submit", async function(event) {
         event.preventDefault();
 
+        const attuale = passwordAttuale.value;
         const nuova = nuovaPassword.value;
         const conferma = confermaPassword.value;
+
+        if (!attuale) {
+            messaggio.textContent =
+                "Inserisci la password attuale.";
+            messaggio.style.color = "#b42318";
+            return;
+        }
 
         if (nuova.length < 8) {
             messaggio.textContent =
@@ -232,9 +252,16 @@ function creaSchermataPrimoAccesso(user, messaggioIniziale = "") {
             return;
         }
 
+        if (nuova === attuale) {
+            messaggio.textContent =
+                "La nuova password deve essere diversa da quella attuale.";
+            messaggio.style.color = "#b42318";
+            return;
+        }
+
         if (nuova !== conferma) {
             messaggio.textContent =
-                "Le due password non coincidono.";
+                "Le due nuove password non coincidono.";
             messaggio.style.color = "#b42318";
             return;
         }
@@ -244,62 +271,60 @@ function creaSchermataPrimoAccesso(user, messaggioIniziale = "") {
         messaggio.textContent = "";
 
         try {
-            // Se la password è già stata aggiornata ma la conferma
-            // SQL non è riuscita, non ripetiamo inutilmente l'aggiornamento.
-            if (!passwordAggiornataInSessione) {
-                const { error: updateError } =
-                    await client.auth.updateUser({
-                        password: nuova
-                    });
+            // CAMBIO PASSWORD E SBLOCCO TRAMITE EDGE FUNCTION.
+            // Non chiamare direttamente completa_primo_accesso:
+            // lo sblocco viene eseguito lato server dalla Edge Function.
 
-                if (updateError) {
-                    throw new Error(
-                        "Aggiornamento password non riuscito: " +
-                        updateError.message
-                    );
-                }
+            const { data: risultato, error: funzioneError } =
+                await client.functions.invoke(
+                    "cambia-password-primo-accesso",
+                    {
+                        body: {
+                            passwordAttuale: attuale,
+                            nuovaPassword: nuova
+                        }
+                    }
+                );
 
-                passwordAggiornataInSessione = true;
-            }
-
-            // Conferma lato database del completamento del primo accesso.
-            const { data: completamento, error: completamentoError } =
-                await client.rpc("completa_primo_accesso");
-
-            if (completamentoError) {
+            if (funzioneError) {
                 throw new Error(
-                    "La password è stata aggiornata, ma non è stato " +
-                    "possibile completare la procedura: " +
-                    completamentoError.message
+                    risultato?.error ||
+                    funzioneError.message ||
+                    "Errore durante il cambio della password."
                 );
             }
 
-            if (!completamento || completamento.successo !== true) {
+            if (!risultato || risultato.success !== true) {
                 throw new Error(
-                    completamento?.messaggio ||
-                    "Il database non ha confermato il completamento del primo accesso."
+                    risultato?.error ||
+                    "La procedura di primo accesso non è stata completata."
                 );
             }
 
-            // Verifica finale: il database deve autorizzare l'accesso.
+            // VERIFICA FINALE DELLO SBLOCCO NEL DATABASE.
+
             const { data: deveCambiare, error: verificaError } =
                 await client.rpc("deve_cambiare_password");
 
             if (verificaError) {
                 throw new Error(
-                    "Impossibile verificare lo stato dell'account: " +
+                    "Password aggiornata, ma impossibile verificare " +
+                    "lo sblocco dell'account: " +
                     verificaError.message
                 );
             }
 
             if (deveCambiare !== false) {
                 throw new Error(
-                    "Il cambio password non risulta ancora completato. " +
-                    "L'accesso al gestionale resta bloccato."
+                    "La password è stata aggiornata, ma il profilo " +
+                    "risulta ancora bloccato. Contatta l'amministratore."
                 );
             }
 
-            passwordAggiornataInSessione = false;
+            // PROCEDURA COMPLETATA.
+            passwordAttuale.value = "";
+            nuovaPassword.value = "";
+            confermaPassword.value = "";
 
             schermataPrimoAccesso.remove();
             schermataPrimoAccesso = null;
@@ -307,13 +332,16 @@ function creaSchermataPrimoAccesso(user, messaggioIniziale = "") {
             await mostraDashboard(user);
 
         } catch (error) {
-            messaggio.textContent = error.message;
+            console.error("Errore primo accesso:", error);
+
+            messaggio.textContent =
+                error.message ||
+                "Errore durante il completamento del primo accesso.";
+
             messaggio.style.color = "#b42318";
 
             pulsante.disabled = false;
-            pulsante.textContent = passwordAggiornataInSessione
-                ? "Riprova a completare la procedura"
-                : "Conferma e accedi";
+            pulsante.textContent = "Riprova";
         }
     });
 }

@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="it">
 <head>
@@ -179,30 +178,13 @@ Per proteggere il tuo account, prima di utilizzare ALLEVANDO Smart Breeding devi
 
 <form id="changePasswordForm">
 <label for="passwordAttuale">Password provvisoria</label>
-<input
-id="passwordAttuale"
-type="password"
-required
-autocomplete="current-password"
->
+<input id="passwordAttuale" type="password" required autocomplete="current-password">
 
 <label for="nuovaPassword">Nuova password</label>
-<input
-id="nuovaPassword"
-type="password"
-required
-minlength="8"
-autocomplete="new-password"
->
+<input id="nuovaPassword" type="password" required minlength="8" autocomplete="new-password">
 
 <label for="confermaPassword">Conferma nuova password</label>
-<input
-id="confermaPassword"
-type="password"
-required
-minlength="8"
-autocomplete="new-password"
->
+<input id="confermaPassword" type="password" required minlength="8" autocomplete="new-password">
 
 <button id="changePasswordButton" type="submit">Conferma e accedi al gestionale</button>
 <p id="changePasswordMessage" aria-live="polite"></p>
@@ -225,22 +207,33 @@ Non verrà creato un duplicato. Il sistema verificherà anche il sesso e lo stat
 </div>
 
 <form id="firstSetupForm">
+
 <h3>Maschio</h3>
-<label>Numero anello maschio</label>
+
+<label for="setupMaschioSpecie">Specie maschio</label>
+<input id="setupMaschioSpecie" type="text" required autocomplete="off" placeholder="Es. Diamante di Gould">
+
+<label for="setupMaschioAnello">Numero anello maschio</label>
 <input id="setupMaschioAnello" type="text" required autocomplete="off" placeholder="Inserisci il numero dell'anello">
-<label>Mutazione maschio (facoltativa)</label>
+
+<label for="setupMaschioMutazione">Mutazione maschio (facoltativa)</label>
 <input id="setupMaschioMutazione" type="text" autocomplete="off" placeholder="Inserisci la mutazione, se conosciuta">
 
 <hr>
 
 <h3>Femmina</h3>
-<label>Numero anello femmina</label>
+
+<label for="setupFemminaSpecie">Specie femmina</label>
+<input id="setupFemminaSpecie" type="text" required autocomplete="off" placeholder="Es. Diamante di Gould">
+
+<label for="setupFemminaAnello">Numero anello femmina</label>
 <input id="setupFemminaAnello" type="text" required autocomplete="off" placeholder="Inserisci il numero dell'anello">
-<label>Mutazione femmina (facoltativa)</label>
+
+<label for="setupFemminaMutazione">Mutazione femmina (facoltativa)</label>
 <input id="setupFemminaMutazione" type="text" autocomplete="off" placeholder="Inserisci la mutazione, se conosciuta">
 
 <button id="setupButton" type="submit">Crea la coppia e apri la scheda</button>
-<p id="setupMessage"></p>
+<p id="setupMessage" aria-live="polite"></p>
 </form>
 </section>
 
@@ -1053,25 +1046,38 @@ $("emptyCountChicks").textContent=numeroPulli;
 }
 
 // --------------------------------------------------
-// PRIMA CONFIGURAZIONE NFC
+// PRIMA CONFIGURAZIONE NFC - CORRETTA
 // --------------------------------------------------
 
 $("firstSetupForm").addEventListener("submit",async e=>{
 
 e.preventDefault();
 
+const maschioSpecie=$("setupMaschioSpecie").value.trim();
 const maschioAnello=$("setupMaschioAnello").value.trim();
 const maschioMutazione=$("setupMaschioMutazione").value.trim();
+
+const femminaSpecie=$("setupFemminaSpecie").value.trim();
 const femminaAnello=$("setupFemminaAnello").value.trim();
 const femminaMutazione=$("setupFemminaMutazione").value.trim();
+
+if(!maschioSpecie||!femminaSpecie){
+message("setupMessage","Inserisci la specie di entrambi i riproduttori.","error");
+return;
+}
 
 if(!maschioAnello||!femminaAnello){
 message("setupMessage","Inserisci entrambi i numeri di anello.","error");
 return;
 }
 
-if(maschioAnello.toLowerCase()===femminaAnello.toLowerCase()){
+if(normalizza(maschioAnello)===normalizza(femminaAnello)){
 message("setupMessage","Maschio e femmina non possono avere lo stesso numero di anello.","error");
+return;
+}
+
+if(!codiceTag){
+message("setupMessage","Codice Smart Card mancante.","error");
 return;
 }
 
@@ -1081,31 +1087,42 @@ button.textContent="Configurazione in corso...";
 
 message("setupMessage","Verifica dei riproduttori e creazione della coppia...");
 
+try{
+
 const {data,error}=await client.rpc("configura_coppia_da_tag",{
 p_codice:codiceTag,
 p_maschio_anello:maschioAnello,
 p_maschio_mutazione:maschioMutazione,
 p_femmina_anello:femminaAnello,
-p_femmina_mutazione:femminaMutazione
+p_femmina_mutazione:femminaMutazione,
+p_maschio_specie:maschioSpecie,
+p_femmina_specie:femminaSpecie
 });
+
+if(error){
+throw new Error(error.message);
+}
+
+if(!data||data.successo!==true){
+throw new Error(data?.errore||"La configurazione non è stata completata.");
+}
+
+message("setupMessage","Coppia creata correttamente. Apertura della scheda...","success");
+
+$("firstSetupForm").reset();
+
+await loadSheet();
+
+}catch(error){
+
+message("setupMessage","Impossibile configurare la coppia: "+error.message,"error");
+
+}finally{
 
 button.disabled=false;
 button.textContent="Crea la coppia e apri la scheda";
 
-if(error){
-message("setupMessage","Impossibile configurare la coppia: "+error.message,"error");
-return;
 }
-
-if(!data||data.successo!==true){
-message("setupMessage",data?.errore||"La configurazione non è stata completata.","error");
-return;
-}
-
-message("setupMessage","Coppia creata correttamente. Apertura della scheda...","success");
-$("firstSetupForm").reset();
-
-await loadSheet();
 
 });
 
@@ -1188,23 +1205,16 @@ button.textContent="Creazione in corso...";
 
 message("newSeasonMessage","Creazione della nuova stagione vuota...");
 
+try{
+
 const {data,error}=await client.rpc("crea_anno_riproduttivo",{
 p_coppia_id:coppia.id,
 p_anno:anno
 });
 
-button.disabled=false;
-button.textContent="Crea nuova stagione";
+if(error)throw new Error(error.message);
 
-if(error){
-message("newSeasonMessage","Errore durante la creazione della stagione: "+error.message,"error");
-return;
-}
-
-if(!data){
-message("newSeasonMessage","Supabase non ha restituito l'identificativo della stagione.","error");
-return;
-}
+if(!data)throw new Error("Supabase non ha restituito l'identificativo della stagione.");
 
 $("newSeasonForm").reset();
 await loadSheet(data);
@@ -1221,6 +1231,17 @@ message("newSeasonMessage","Stagione "+anno+" creata e selezionata correttamente
 }else{
 
 message("newSeasonMessage","La nuova stagione non compare ancora nell'elenco. Ricarica la scheda e verifica.","error");
+
+}
+
+}catch(error){
+
+message("newSeasonMessage","Errore durante la creazione della stagione: "+error.message,"error");
+
+}finally{
+
+button.disabled=false;
+button.textContent="Crea nuova stagione";
 
 }
 
@@ -1253,7 +1274,7 @@ message("breedersMessage","Inserisci la specie del maschio e quella della femmin
 return;
 }
 
-if(maschio.toLowerCase()===femmina.toLowerCase()){
+if(normalizza(maschio)===normalizza(femmina)){
 message("breedersMessage","Maschio e femmina non possono avere lo stesso numero di anello.","error");
 return;
 }
@@ -1266,6 +1287,8 @@ message("breedersMessage","Verifica dei riproduttori e aggiornamento della stagi
 
 const stagioneId=stagioneSelezionata.id;
 
+try{
+
 const {data,error}=await client.rpc("aggiorna_riproduttori_stagione",{
 p_anno_id:stagioneId,
 p_maschio_anello:maschio,
@@ -1276,21 +1299,25 @@ p_maschio_specie:maschioSpecie,
 p_femmina_specie:femminaSpecie
 });
 
-button.disabled=false;
-button.textContent="Salva riproduttori della stagione";
-
-if(error){
-message("breedersMessage","Errore: "+error.message,"error");
-return;
-}
+if(error)throw new Error(error.message);
 
 if(!data||data.successo!==true){
-message("breedersMessage",data?.errore||"Impossibile salvare i riproduttori.","error");
-return;
+throw new Error(data?.errore||"Impossibile salvare i riproduttori.");
 }
 
 message("breedersMessage","Riproduttori e specie aggiornati correttamente. Aggiornamento della scheda...","success");
 await loadSheet(stagioneId);
+
+}catch(error){
+
+message("breedersMessage","Errore: "+error.message,"error");
+
+}finally{
+
+button.disabled=false;
+button.textContent="Salva riproduttori della stagione";
+
+}
 
 });
 
@@ -1311,6 +1338,8 @@ button.textContent="Salvataggio in corso...";
 
 message("cageMessage","Salvataggio della gabbia...");
 
+try{
+
 const {data,error}=await client
 .from("coppie")
 .update({gabbia:gabbia||null})
@@ -1318,23 +1347,27 @@ const {data,error}=await client
 .select("id,gabbia")
 .maybeSingle();
 
-button.disabled=false;
-button.textContent="Salva gabbia";
-
-if(error){
-message("cageMessage","Errore nel salvataggio della gabbia: "+error.message,"error");
-return;
-}
+if(error)throw new Error(error.message);
 
 if(!data){
-message("cageMessage","Non è stato possibile aggiornare la gabbia. Verifica i permessi della tabella coppie.","error");
-return;
+throw new Error("Non è stato possibile aggiornare la gabbia. Verifica i permessi della tabella coppie.");
 }
 
 coppia.gabbia=data.gabbia||"";
 $("pairCage").value=valore(coppia.gabbia);
 
 message("cageMessage","Gabbia salvata correttamente. Le prossime covate useranno questa gabbia.","success");
+
+}catch(error){
+
+message("cageMessage","Errore nel salvataggio della gabbia: "+error.message,"error");
+
+}finally{
+
+button.disabled=false;
+button.textContent="Salva gabbia";
+
+}
 
 });
 
@@ -1669,6 +1702,8 @@ message("newCovataMessage","Creazione della covata e salvataggio dei genitori e 
 
 const stagioneId=stagioneSelezionata.id;
 
+try{
+
 const {data:result,error}=await client.rpc("crea_covata_per_coppia",{
 p_coppia_id:coppia.id,
 p_anno_id:stagioneId,
@@ -1677,23 +1712,27 @@ p_gabbia:gabbiaCoppia||null,
 p_data_deposizione:dataDeposizione||null
 });
 
-button.disabled=false;
-button.textContent="Crea covata";
-
-if(error){
-message("newCovataMessage","Errore: "+error.message,"error");
-return;
-}
+if(error)throw new Error(error.message);
 
 if(!result||result.successo!==true){
-message("newCovataMessage",result?.errore||"Impossibile creare la covata.","error");
-return;
+throw new Error(result?.errore||"Impossibile creare la covata.");
 }
 
 $("newCovataForm").reset();
 message("newCovataMessage","Covata creata correttamente. Genitori storici e gabbia salvati.","success");
 
 await loadSheet(stagioneId);
+
+}catch(error){
+
+message("newCovataMessage","Errore: "+error.message,"error");
+
+}finally{
+
+button.disabled=false;
+button.textContent="Crea covata";
+
+}
 
 });
 

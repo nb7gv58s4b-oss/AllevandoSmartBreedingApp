@@ -432,6 +432,7 @@ let soggettiFemmine=[];
 let richiestaConsanguineita=0;
 let dichiarazioneParentelaInModifica=null;
 let risultatiParentelaCorrenti=[];
+let richiestaAnalisiParentela=0;
 
 // --------------------------------------------------
 // FUNZIONI GENERALI
@@ -559,6 +560,7 @@ return el;
 }
 
 function etichettaParentela(row){
+if(row.tipo_parentela==="altra_parentela"&&row.descrizione_parentela)return row.descrizione_parentela;
 if(row.denominazione)return row.denominazione;
 if(row.descrizione_parentela)return row.descrizione_parentela;
 const etichette={
@@ -603,39 +605,42 @@ const dichiarazioni=$("genealogyDeclarations");
 area.replaceChildren();
 dichiarazioni.replaceChildren();
 
-if(!righe.length){
-area.appendChild(creaElemento("div","genealogyEmpty","Nessuna relazione di parentela individuata tra i due soggetti sulla base delle informazioni disponibili."));
-dichiarazioni.appendChild(creaElemento("div","genealogyEmpty","Non risultano dichiarazioni manuali registrate per questa coppia di soggetti."));
-return;
+const automatiche=righe.filter(row=>row.provenienza==="genealogia_registrata");
+const manuali=righe.filter(row=>row.provenienza!=="genealogia_registrata");
+
+if(!automatiche.length){
+area.appendChild(creaElemento("div","genealogyEmpty","Nessuna relazione genealogica ricostruita dai genitori registrati per i due soggetti, sulla base dei dati disponibili."));
 }
 
-let automatiche=0;
-let manuali=0;
-
-righe.forEach(row=>{
-const automatica=row.provenienza==="genealogia_registrata";
-if(automatica)automatiche++;
-else manuali++;
-
+automatiche.forEach(row=>{
 const card=creaElemento("div","genealogyCard");
 card.appendChild(creaElemento("strong","",etichettaParentela(row)));
 
-const badge=creaElemento("span","genealogyBadge "+(automatica?"genealogyAutomatic":"genealogyDeclared"),
-automatica?"Genealogia registrata — riconoscimento automatico":"Parentela dichiarata / documentata");
+const badge=creaElemento("span","genealogyBadge genealogyAutomatic","Genealogia registrata — riconoscimento automatico");
 card.appendChild(document.createElement("br"));
 card.appendChild(badge);
-
 card.appendChild(creaElemento("p","muted","Linea: "+etichettaLinea(row.linea_parentela)));
 card.appendChild(creaElemento("p","muted","Provenienza: "+etichettaProvenienza(row.provenienza)));
-
 if(row.note)card.appendChild(creaElemento("p","","Note: "+row.note));
-
 area.appendChild(card);
+});
 
-if(!automatica){
-const dichiarazione=card.cloneNode(true);
+if(!manuali.length){
+dichiarazioni.appendChild(creaElemento("div","genealogyEmpty","Non risultano dichiarazioni manuali o informazioni documentali registrate per questa coppia di soggetti."));
+}
+
+manuali.forEach(row=>{
+const dichiarazione=creaElemento("div","genealogyCard");
+dichiarazione.appendChild(creaElemento("strong","",etichettaParentela(row)));
+
+const badge=creaElemento("span","genealogyBadge genealogyDeclared","Parentela dichiarata / documentata");
+dichiarazione.appendChild(document.createElement("br"));
+dichiarazione.appendChild(badge);
+dichiarazione.appendChild(creaElemento("p","muted","Linea: "+etichettaLinea(row.linea_parentela)));
+dichiarazione.appendChild(creaElemento("p","muted","Provenienza: "+etichettaProvenienza(row.provenienza)));
+if(row.note)dichiarazione.appendChild(creaElemento("p","","Note: "+row.note));
+
 const actions=creaElemento("div","genealogyActions");
-
 const edit=creaElemento("button","","Modifica");
 edit.type="button";
 edit.addEventListener("click",()=>modificaDichiarazioneParentela(row.id));
@@ -647,10 +652,7 @@ remove.addEventListener("click",()=>eliminaDichiarazioneParentela(row.id));
 actions.append(edit,remove);
 dichiarazione.appendChild(actions);
 dichiarazioni.appendChild(dichiarazione);
-}
 });
-
-if(!manuali)dichiarazioni.appendChild(creaElemento("div","genealogyEmpty","Non risultano dichiarazioni manuali registrate per questa coppia di soggetti."));
 }
 
 async function analizzaParentela(){
@@ -658,6 +660,7 @@ const idA=$("genealogySubjectA").value;
 const idB=$("genealogySubjectB").value;
 const area=$("genealogyResults");
 const dichiarazioni=$("genealogyDeclarations");
+const numeroRichiesta=++richiestaAnalisiParentela;
 
 risultatiParentelaCorrenti=[];
 
@@ -669,26 +672,32 @@ return;
 
 if(idA===idB){
 area.replaceChildren(creaElemento("div","genealogyEmpty","Seleziona due riproduttori differenti."));
-dichiarazioni.replaceChildren();
+dichiarazioni.replaceChildren(creaElemento("div","genealogyEmpty","Seleziona due riproduttori differenti."));
 return;
 }
 
 area.replaceChildren(creaElemento("div","genealogyEmpty","Analisi genealogica in corso..."));
-dichiarazioni.replaceChildren();
+dichiarazioni.replaceChildren(creaElemento("div","genealogyEmpty","Caricamento delle dichiarazioni in corso..."));
 
+try{
 const {data,error}=await client.rpc("analizza_parentela_soggetti",{
 p_soggetto_a:idA,
 p_soggetto_b:idB
 });
 
-if(error){
-area.replaceChildren(creaElemento("div","genealogyEmpty","Errore durante l'analisi della parentela: "+error.message));
-return;
-}
+if(numeroRichiesta!==richiestaAnalisiParentela)return;
+if(idA!==$("genealogySubjectA").value||idB!==$("genealogySubjectB").value)return;
+
+if(error)throw new Error(error.message);
 
 const righe=Array.isArray(data)?data:(data?[data]:[]);
 risultatiParentelaCorrenti=righe;
 renderRisultatiParentela(righe);
+}catch(error){
+if(numeroRichiesta!==richiestaAnalisiParentela)return;
+area.replaceChildren(creaElemento("div","genealogyEmpty","Errore durante l'analisi della parentela: "+error.message));
+dichiarazioni.replaceChildren(creaElemento("div","genealogyEmpty","Impossibile caricare le dichiarazioni per questa coppia di soggetti."));
+}
 }
 
 async function modificaDichiarazioneParentela(id){

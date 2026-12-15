@@ -220,7 +220,6 @@ margin:4px 0;
 <div class="seasonHeader">
 <h2>Stagione riproduttiva</h2>
 <select id="seasonSelect" style="width:auto;min-width:130px"></select>
-<button type="button" id="exportSeasonPdfButton" class="secondary" disabled>Esporta PDF</button>
 </div>
 <p id="seasonMessage" class="muted"></p>
 <div class="newSeasonBox">
@@ -414,8 +413,6 @@ margin:4px 0;
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.4/jspdf.plugin.autotable.min.js"></script>
 <script src="./js/config.js"></script>
 <script src="./js/supabase.js"></script>
 
@@ -1288,7 +1285,6 @@ aggiornaControlloConsanguineita();
 
 function renderSeason(){
 stagioneSelezionata=stagioni.find(s=>s.id===$("seasonSelect").value)||null;
-$("exportSeasonPdfButton").disabled=!stagioneSelezionata;
 if(!stagioneSelezionata)return;
 $("seasonMessage").textContent="Stagione riproduttiva "+stagioneSelezionata.anno;
 caricaCampiRiproduttori();
@@ -1569,7 +1565,6 @@ $("pairCode").textContent="Codice identificativo: "+coppia.id;
 $("seasonSelect").replaceChildren();
 
 if(stagioni.length===0){
-$("exportSeasonPdfButton").disabled=true;
 $("seasonMessage").textContent="Non ci sono ancora stagioni registrate.";
 hide("breedersForm");
 $("covateList").textContent="Non ci sono ancora stagioni registrate.";
@@ -1633,178 +1628,6 @@ button.disabled=false;
 button.textContent="Crea covata";
 }
 });
-
-// --------------------------------------------------
-// ESPORTAZIONE PDF DELLA STAGIONE SELEZIONATA
-// --------------------------------------------------
-
-function pdfTesto(v, fallback="Non indicato"){
-if(v===null||v===undefined||String(v).trim()==="")return fallback;
-return String(v);
-}
-function pdfData(v){return v?dataIt(v):"Non indicata"}
-function pdfNumero(v){return Number.isFinite(Number(v))?Number(v):0}
-function pdfAggiungiTitolo(doc, titolo, y){
-if(y>260){doc.addPage();y=18;}
-doc.setFont("helvetica","bold");doc.setFontSize(13);doc.setTextColor(40,91,61);
-doc.text(titolo,14,y);
-return y+7;
-}
-function pdfTabella(doc, headers, rows, y, opts={}){
-if(!rows.length)rows=[["Nessun dato registrato"]];
-doc.autoTable({startY:y,head:[headers],body:rows,theme:"grid",margin:{left:14,right:14},
-styles:{font:"helvetica",fontSize:8,cellPadding:2.2,overflow:"linebreak",valign:"top"},
-headStyles:{fillColor:[40,91,61],textColor:255,fontStyle:"bold"},
-columnStyles:opts.columnStyles||{},
-...(opts.autoTable||{})});
-return doc.lastAutoTable.finalY+8;
-}
-async function pdfCaricaAlbero(idsIniziali, userId){
-const mappa=new Map();
-let daCaricare=[...new Set(idsIniziali.filter(Boolean))];
-while(daCaricare.length){
-const batch=daCaricare.splice(0,100).filter(id=>!mappa.has(id));
-if(!batch.length)continue;
-const {data,error}=await client.from("riproduttori")
-.select("id,user_id,anello,sesso,mutazione,specie,data_nascita,padre_id,madre_id,origine,stato,note")
-.eq("user_id",userId).in("id",batch);
-if(error)throw new Error("Lettura genealogia: "+error.message);
-const nuovi=[];
-(data||[]).forEach(s=>{
-mappa.set(s.id,s);
-if(s.padre_id&&!mappa.has(s.padre_id))nuovi.push(s.padre_id);
-if(s.madre_id&&!mappa.has(s.madre_id))nuovi.push(s.madre_id);
-});
-daCaricare.push(...new Set(nuovi));
-}
-return mappa;
-}
-async function esportaStagionePDF(){
-if(!stagioneSelezionata){message("globalMessage","Seleziona una stagione da esportare.","error");return;}
-if(!window.jspdf?.jsPDF){message("globalMessage","Libreria PDF non disponibile. Ricarica la pagina e riprova.","error");return;}
-const button=$("exportSeasonPdfButton");
-button.disabled=true;button.textContent="Preparazione PDF...";
-message("globalMessage","Preparazione del PDF della stagione selezionata...");
-try{
-const {data:userData,error:userError}=await client.auth.getUser();
-if(userError||!userData?.user?.id)throw new Error("Impossibile verificare l'account autenticato.");
-const userId=userData.user.id;
-const stagione=stagioneSelezionata;
-const covate=Array.isArray(stagione.covate)?stagione.covate:[];
-const uova=covate.flatMap(c=>(c.uova||[]).map(u=>({...u,_covata:c.numero})));
-const pulli=covate.flatMap(c=>(c.pulli||[]).map(p=>({...p,_covata:c.numero})));
-const ids=new Set();
-const aggiungiId=id=>{if(id)ids.add(id);};
-covate.forEach(c=>{aggiungiId(c.maschio_soggetto_id);aggiungiId(c.femmina_soggetto_id);(c.pulli||[]).forEach(p=>aggiungiId(p.riproduttore_id));});
-// Recupera anche i riproduttori attualmente associati alla stagione, se presenti in archivio.
-const {data:attuali,error:attualiError}=await client.from("riproduttori")
-.select("id,user_id,anello,sesso,mutazione,specie,data_nascita,padre_id,madre_id,origine,stato,note")
-.eq("user_id",userId).in("anello",[stagione.maschio_anello,stagione.femmina_anello].filter(Boolean));
-if(attualiError)throw new Error("Lettura riproduttori della stagione: "+attualiError.message);
-(attuali||[]).forEach(s=>aggiungiId(s.id));
-const albero=await pdfCaricaAlbero([...ids],userId);
-const soggettiNominati=[...albero.values()];
-const dichiarazioni=[];
-const tuttiIds=[...albero.keys()];
-for(let i=0;i<tuttiIds.length;i+=100){
-const batch=tuttiIds.slice(i,i+100);
-const [a,b]=await Promise.all([
-client.from("dichiarazioni_parentela").select("soggetto_a_id,soggetto_b_id,tipo_parentela,genitore_id,figlio_id,provenienza,note,linea_parentela,descrizione_parentela").eq("user_id",userId).in("soggetto_a_id",batch),
-client.from("dichiarazioni_parentela").select("soggetto_a_id,soggetto_b_id,tipo_parentela,genitore_id,figlio_id,provenienza,note,linea_parentela,descrizione_parentela").eq("user_id",userId).in("soggetto_b_id",batch)
-]);
-if(a.error||b.error)throw new Error("Lettura delle dichiarazioni di parentela: "+(a.error||b.error).message);
-[...(a.data||[]),...(b.data||[])].forEach(d=>{if(!dichiarazioni.some(x=>x.soggetto_a_id===d.soggetto_a_id&&x.soggetto_b_id===d.soggetto_b_id&&x.tipo_parentela===d.tipo_parentela))dichiarazioni.push(d);});
-}
-const {jsPDF}=window.jspdf;
-const doc=new jsPDF({orientation:"landscape",unit:"mm",format:"a4"});
-const paginaLarghezza=doc.internal.pageSize.getWidth();
-doc.setProperties({title:"ALLEVANDO - Stagione "+stagione.anno,subject:"Registro riproduttivo della stagione "+stagione.anno,author:"ALLEVANDO Smart Breeding"});
-doc.setFont("helvetica","bold");doc.setFontSize(20);doc.setTextColor(40,91,61);
-doc.text("ALLEVANDO Smart Breeding",14,17);
-doc.setFontSize(14);doc.setTextColor(38,53,44);
-doc.text("Registro della stagione riproduttiva "+pdfTesto(stagione.anno),14,26);
-doc.setFont("helvetica","normal");doc.setFontSize(8);doc.setTextColor(95,105,98);
-doc.text("Coppia: "+pdfTesto(coppia?.codice)+"   |   Esportato il: "+new Date().toLocaleDateString("it-IT"),14,32);
-doc.text("Documento generato dal gestionale ALLEVANDO Smart Breeding",paginaLarghezza-14,32,{align:"right"});
-let y=42;
-y=pdfAggiungiTitolo(doc,"1. RIEPILOGO STAGIONE",y);
-const esitoUovo=u=>pdfTesto(u.esito_speratura,"Da verificare");
-const uovaFeconde=uova.filter(u=>["Fecondo","Schiuso","Non schiuso","Pullo morto nell'uovo"].includes(esitoUovo(u))).length;
-const uovaNonFeconde=uova.filter(u=>esitoUovo(u)==="Non fecondo").length;
-const uovaSchiuse=uova.filter(u=>esitoUovo(u)==="Schiuso").length;
-const uovaNonSchiuse=uova.filter(u=>esitoUovo(u)==="Non schiuso").length;
-const uovaInAttesa=uova.filter(u=>esitoUovo(u)==="Da verificare").length;
-const uovaMorte=uova.filter(u=>esitoUovo(u)==="Pullo morto nell'uovo").length;
-const pulliSvezzati=pulli.filter(p=>!!p.data_svezzamento).length;
-const riepilogo=[
-["Anno",pdfTesto(stagione.anno),"Covate",String(covate.length)],
-["Uova registrate",String(uova.length),"Pulli registrati",String(pulli.length)],
-["Uova feconde (criterio gestionale)",String(uovaFeconde),"Uova non feconde",String(uovaNonFeconde)],
-["Uova schiuse",String(uovaSchiuse),"Uova non schiuse",String(uovaNonSchiuse)],
-["Uova da verificare",String(uovaInAttesa),"Pulli morti nell'uovo",String(uovaMorte)],
-["Pulli svezzati",String(pulliSvezzati),"Pulli collegati a riproduttore in archivio",String(pulli.filter(p=>p.riproduttore_id).length)]
-];
-y=pdfTabella(doc,["Indicatore","Valore","Indicatore","Valore"],riepilogo,y);
-y=pdfAggiungiTitolo(doc,"2. RIPRODUTTORI DELLA STAGIONE",y);
-y=pdfTabella(doc,["Ruolo","Anello","Mutazione","Specie"],[
-["Maschio",pdfTesto(stagione.maschio_anello),pdfTesto(stagione.maschio_mutazione),pdfTesto((attuali||[]).find(s=>s.anello===stagione.maschio_anello)?.specie)],
-["Femmina",pdfTesto(stagione.femmina_anello),pdfTesto(stagione.femmina_mutazione),pdfTesto((attuali||[]).find(s=>s.anello===stagione.femmina_anello)?.specie)]
-],y);
-y=pdfAggiungiTitolo(doc,"3. DETTAGLIO COVATE",y);
-if(!covate.length){y=pdfTabella(doc,["Covate"],[["Nessuna covata registrata per questa stagione."]],y);}
-for(const c of covate){
-if(y>175){doc.addPage();y=18;}
-y=pdfAggiungiTitolo(doc,"Covata n. "+pdfTesto(c.numero),y);
-y=pdfTabella(doc,["Campo","Dato","Campo","Dato"],[
-["Gabbia",pdfTesto(c.gabbia),"Stato",pdfTesto(c.stato)],
-["Deposizione",pdfData(c.data_deposizione),"Inizio cova",pdfData(c.data_inizio_cova)],
-["Speratura prevista",pdfData(c.data_speratura_prevista),"Speratura effettiva",pdfData(c.data_speratura_effettiva)],
-["Uova deposte (dato covata)",pdfTesto(c.uova_deposte),"Uova feconde (dato covata)",pdfTesto(c.uova_feconde)],
-["Schiusa prevista",pdfData(c.data_schiusa_prevista),"Schiusa effettiva",pdfData(c.data_schiusa_effettiva)],
-["Maschio storico",pdfTesto(c.maschio_anello),"Mutazione maschio",pdfTesto(c.maschio_mutazione)],
-["Femmina storica",pdfTesto(c.femmina_anello),"Mutazione femmina",pdfTesto(c.femmina_mutazione)],
-["Note",pdfTesto(c.note),"",""]
-],y);
-const u=c.uova||[];
-y=pdfAggiungiTitolo(doc,"Uova della covata",y);
-y=pdfTabella(doc,["N. uovo","Deposizione","Esito speratura","Condizione","Note"],u.map(x=>[pdfTesto(x.numero),pdfData(x.data_deposizione),pdfTesto(x.esito_speratura),pdfTesto(x.condizione),pdfTesto(x.note)]),y,{autoTable:{columnStyles:{4:{cellWidth:65}}}});
-const pp=c.pulli||[];
-y=pdfAggiungiTitolo(doc,"Pulli della covata",y);
-y=pdfTabella(doc,["Anello","Sesso","Mutazione","Nascita","Inanellamento","Svezzamento","Stato","Uovo origine","Riproduttore in archivio","Note"],pp.map(x=>[
-pdfTesto(x.anello),pdfTesto(x.sesso),pdfTesto(x.mutazione),pdfData(x.data_nascita),pdfData(x.data_inanellamento),pdfData(x.data_svezzamento),pdfTesto(x.stato),pdfTesto((u.find(egg=>egg.id===x.uovo_id)||{}).numero),pdfTesto(albero.get(x.riproduttore_id)?.anello,x.riproduttore_id?"ID collegato, soggetto non trovato":"Non collegato"),pdfTesto(x.note)
-]),y,{autoTable:{styles:{fontSize:7},columnStyles:{9:{cellWidth:42}}}});
-}
-y=pdfAggiungiTitolo(doc,"4. GENEALOGIA BIOLOGICA",y);
-const righeGenealogia=[];
-soggettiNominati.sort((a,b)=>String(a.anello||"").localeCompare(String(b.anello||""),"it")).forEach(s=>{
-const padre=albero.get(s.padre_id);const madre=albero.get(s.madre_id);
-righeGenealogia.push([pdfTesto(s.anello),pdfTesto(s.sesso),pdfTesto(s.specie),pdfTesto(s.mutazione),pdfTesto(padre?.anello,"Non registrato"),pdfTesto(madre?.anello,"Non registrata"),pdfData(s.data_nascita)]);
-});
-y=pdfTabella(doc,["Soggetto","Sesso","Specie","Mutazione","Padre","Madre","Nascita"],righeGenealogia,y,{autoTable:{styles:{fontSize:7}}});
-y=pdfAggiungiTitolo(doc,"5. DICHIARAZIONI DI PARENTELA",y);
-const righeDichiarazioni=dichiarazioni.map(d=>[
-pdfTesto(albero.get(d.soggetto_a_id)?.anello),pdfTesto(albero.get(d.soggetto_b_id)?.anello),pdfTesto(d.tipo_parentela),pdfTesto(d.linea_parentela),pdfTesto(d.descrizione_parentela),pdfTesto(d.provenienza),pdfTesto(d.note)
-]);
-y=pdfTabella(doc,["Soggetto A","Soggetto B","Tipo parentela","Linea","Descrizione","Provenienza","Note"],righeDichiarazioni,y,{autoTable:{styles:{fontSize:7}}});
-// Numerazione e piè di pagina su tutte le pagine.
-const totalePagine=doc.internal.getNumberOfPages();
-for(let i=1;i<=totalePagine;i++){
-doc.setPage(i);doc.setFont("helvetica","normal");doc.setFontSize(8);doc.setTextColor(110,110,110);
-doc.text("ALLEVANDO Smart Breeding  |  Stagione "+pdfTesto(stagione.anno),14,doc.internal.pageSize.getHeight()-7);
-doc.text("Pagina "+i+" di "+totalePagine,paginaLarghezza-14,doc.internal.pageSize.getHeight()-7,{align:"right"});
-}
-const nome="ALLEVANDO_Stagione_"+String(stagione.anno).replace(/[^a-zA-Z0-9_-]/g,"")+"_"+new Date().toISOString().slice(0,10)+".pdf";
-doc.save(nome);
-message("globalMessage","PDF della stagione "+stagione.anno+" generato correttamente.","success");
-}catch(error){
-console.error("Esportazione PDF ALLEVANDO:",error);
-message("globalMessage","Esportazione PDF non completata: "+error.message,"error");
-}finally{
-button.disabled=!stagioneSelezionata;button.textContent="Esporta PDF";
-}
-}
-
-$("exportSeasonPdfButton").addEventListener("click",esportaStagionePDF);
 
 // --------------------------------------------------
 // CAMBIO STAGIONE

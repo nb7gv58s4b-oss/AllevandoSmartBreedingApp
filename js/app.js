@@ -1,4 +1,3 @@
-
 const client = window.supabaseClient;
 
 const loginForm = document.getElementById("login-form");
@@ -30,7 +29,12 @@ const filtroCoppiaNati = document.getElementById("filtro-coppia-nati");
 // Nuovo riproduttore
 const formNuovoRiproduttore = document.getElementById("form-nuovo-riproduttore");
 const messaggioNuovoRiproduttore = document.getElementById("nuovo-riproduttore-message");
+const formImpostazioniAllevatore = document.getElementById("form-impostazioni-allevatore");
+const inputRnaAllevatore = document.getElementById("rna-allevatore");
+const messaggioImpostazioniAllevatore = document.getElementById("impostazioni-allevatore-message");
+const pulsanteSalvaRnaAllevatore = document.getElementById("salva-rna-allevatore");
 
+let rnaAllevatore = "";
 let coppieArchivio = [];
 let archivioNati = [];
 let annoSelezionato = new Date().getFullYear();
@@ -395,6 +399,7 @@ async function mostraDashboard(user) {
 
     userEmail.textContent = "Account: " + user.email;
 
+    await caricaImpostazioniAllevatore(user.id);
     await caricaCoppie();
     await caricaAnniDashboard();
     await caricaDashboard();
@@ -502,6 +507,102 @@ function creaTabella(classe, intestazioni) {
 }
 
 // --------------------------------------------------
+// IMPOSTAZIONI ALLEVATORE E FORMATO ANELLO
+// --------------------------------------------------
+
+function normalizzaRNA(valore) {
+    return String(valore || "").trim().toUpperCase();
+}
+
+function componiNumeroAnello(rna, anno, numero) {
+    const codiceRNA = normalizzaRNA(rna);
+    const annoAnello = String(anno || "").trim();
+    const numeroAnello = String(numero || "").trim();
+
+    if (!/^[A-Z0-9]+$/.test(codiceRNA)) {
+        throw new Error("RNA non valido: usa soltanto lettere e numeri, senza spazi o trattini.");
+    }
+    if (!/^\d{4}$/.test(annoAnello)) {
+        throw new Error("L'anno dell'anello deve contenere esattamente quattro cifre.");
+    }
+    if (!/^\d+$/.test(numeroAnello)) {
+        throw new Error("Il numero dell'anello deve contenere soltanto cifre.");
+    }
+
+    return codiceRNA + "-" + annoAnello + "-" + numeroAnello;
+}
+
+function scomponiNumeroAnello(anello) {
+    const corrispondenza = String(anello || "").trim().match(/^([A-Za-z0-9]+)-(\d{4})-(\d+)$/);
+    return corrispondenza
+        ? { rna: corrispondenza[1].toUpperCase(), anno: corrispondenza[2], numero: corrispondenza[3] }
+        : { rna: "", anno: "", numero: "" };
+}
+
+async function caricaImpostazioniAllevatore(userId) {
+    const { data, error } = await client
+        .from("impostazioni_allevatore")
+        .select("rna")
+        .eq("user_id", userId)
+        .maybeSingle();
+
+    if (error) {
+        console.error("Errore caricamento RNA allevatore:", error);
+        messaggioImpostazioniAllevatore.textContent =
+            "Impossibile caricare l'RNA. Verifica di aver applicato la migrazione SQL delle impostazioni.";
+        return;
+    }
+
+    rnaAllevatore = normalizzaRNA(data?.rna || "");
+    inputRnaAllevatore.value = rnaAllevatore;
+    document.getElementById("nuovo-rna").value = rnaAllevatore;
+}
+
+if (formImpostazioniAllevatore) {
+    formImpostazioniAllevatore.addEventListener("submit", async function(event) {
+        event.preventDefault();
+        const rna = normalizzaRNA(inputRnaAllevatore.value);
+
+        if (rna && !/^[A-Z0-9]+$/.test(rna)) {
+            messaggioImpostazioniAllevatore.textContent =
+                "RNA non valido: usa soltanto lettere e numeri, senza spazi o trattini.";
+            return;
+        }
+
+        pulsanteSalvaRnaAllevatore.disabled = true;
+        messaggioImpostazioniAllevatore.textContent = "Salvataggio in corso...";
+
+        try {
+            const { data: userData, error: userError } = await client.auth.getUser();
+            if (userError || !userData?.user?.id) {
+                throw new Error("Sessione non valida. Effettua nuovamente l'accesso.");
+            }
+
+            const { error } = await client
+                .from("impostazioni_allevatore")
+                .upsert({
+                    user_id: userData.user.id,
+                    rna: rna || null,
+                    updated_at: new Date().toISOString()
+                }, { onConflict: "user_id" });
+
+            if (error) throw error;
+
+            rnaAllevatore = rna;
+            document.getElementById("nuovo-rna").value = rnaAllevatore;
+            messaggioImpostazioniAllevatore.textContent = rna
+                ? "RNA dell'allevatore salvato. Verrà proposto per i nuovi soggetti e i nuovi nati."
+                : "RNA predefinito rimosso.";
+        } catch (errore) {
+            messaggioImpostazioniAllevatore.textContent =
+                "Errore durante il salvataggio: " + errore.message;
+        } finally {
+            pulsanteSalvaRnaAllevatore.disabled = false;
+        }
+    });
+}
+
+// --------------------------------------------------
 // ESTRAZIONE ANNO DAL NUMERO DI ANELLO
 // --------------------------------------------------
 
@@ -529,7 +630,17 @@ if (formNuovoRiproduttore) {
             return;
         }
 
-        const anello = document.getElementById("nuovo-anello").value.trim();
+        let anello;
+        try {
+            anello = componiNumeroAnello(
+                document.getElementById("nuovo-rna").value,
+                document.getElementById("nuovo-anno-anello").value,
+                document.getElementById("nuovo-numero-anello").value
+            );
+        } catch (errore) {
+            messaggioNuovoRiproduttore.textContent = errore.message;
+            return;
+        }
         const sesso = document.getElementById("nuovo-sesso").value;
         const specie = document.getElementById("nuovo-specie").value.trim();
         const mutazione = document.getElementById("nuovo-mutazione").value.trim();
@@ -576,6 +687,7 @@ if (formNuovoRiproduttore) {
         }
 
         formNuovoRiproduttore.reset();
+        document.getElementById("nuovo-rna").value = rnaAllevatore;
 
         messaggioNuovoRiproduttore.textContent =
             "Soggetto registrato correttamente nell'archivio Riproduttori.";
@@ -643,20 +755,31 @@ async function caricaCoppie() {
         "tabella-coppie",
         [
             "Coppia",
-            "Maschio - Anello",
-            "Maschio - Mutazione",
-            "Femmina - Anello",
-            "Femmina - Mutazione"
+            "RNA maschio",
+            "Anno maschio",
+            "Numero maschio",
+            "Mutazione maschio",
+            "RNA femmina",
+            "Anno femmina",
+            "Numero femmina",
+            "Mutazione femmina"
         ]
     );
 
     coppieArchivio.forEach(coppia => {
         const riga = document.createElement("tr");
 
+        const anelloMaschio = scomponiNumeroAnello(coppia.maschio_anello);
+        const anelloFemmina = scomponiNumeroAnello(coppia.femmina_anello);
+
         creaCella(riga, coppia.codice || "Coppia", "table-code");
-        creaCella(riga, coppia.maschio_anello);
+        creaCella(riga, anelloMaschio.rna || coppia.maschio_anello || "—");
+        creaCella(riga, anelloMaschio.anno || "—");
+        creaCella(riga, anelloMaschio.numero || "—");
         creaCella(riga, coppia.maschio_mutazione);
-        creaCella(riga, coppia.femmina_anello);
+        creaCella(riga, anelloFemmina.rna || coppia.femmina_anello || "—");
+        creaCella(riga, anelloFemmina.anno || "—");
+        creaCella(riga, anelloFemmina.numero || "—");
         creaCella(riga, coppia.femmina_mutazione);
 
         tbody.appendChild(riga);
@@ -1284,7 +1407,9 @@ function mostraNatiRegistro(elenco) {
     const { contenitore, tbody } = creaTabella(
         "tabella-nati",
         [
-            "Anello",
+            "RNA",
+            "Anno anello",
+            "Numero anello",
             "Stato",
             "Sesso",
             "Specie",
@@ -1303,11 +1428,10 @@ function mostraNatiRegistro(elenco) {
     elenco.forEach(soggetto => {
         const riga = document.createElement("tr");
 
-        creaCella(
-            riga,
-            soggetto.anello || "Senza anello",
-            "table-code"
-        );
+        const anelloSoggetto = scomponiNumeroAnello(soggetto.anello);
+        creaCella(riga, anelloSoggetto.rna || soggetto.anello || "Senza anello", "table-code");
+        creaCella(riga, anelloSoggetto.anno || "—");
+        creaCella(riga, anelloSoggetto.numero || "—");
 
         const cellaStato = creaCella(
             riga,
@@ -1549,6 +1673,14 @@ function dashboardPdfTesto(valore, fallback = "Non indicato") {
 
 function dashboardPdfData(valore) {
     return valore ? formattaData(String(valore)) : "Non indicata";
+}
+
+function dashboardPdfAnello(valore) {
+    const parti = scomponiNumeroAnello(valore);
+    if (!parti.rna) {
+        return { rna: dashboardPdfTesto(valore), anno: "—", numero: "—" };
+    }
+    return { rna: parti.rna, anno: parti.anno, numero: parti.numero };
 }
 
 function dashboardPdfTitolo(doc, titolo, y) {
@@ -1987,12 +2119,19 @@ async function esportaDashboardPDF() {
             const maschio = riproduttoriPerAnelloMap.get(stagione.maschio_anello);
             const femmina = riproduttoriPerAnelloMap.get(stagione.femmina_anello);
 
+            const anelloMaschio = dashboardPdfAnello(stagione.maschio_anello);
+            const anelloFemmina = dashboardPdfAnello(stagione.femmina_anello);
+
             return [
                 dashboardPdfTesto(coppia?.codice, "Coppia"),
-                dashboardPdfTesto(stagione.maschio_anello),
+                anelloMaschio.rna,
+                anelloMaschio.anno,
+                anelloMaschio.numero,
                 dashboardPdfTesto(stagione.maschio_mutazione),
                 dashboardPdfTesto(maschio?.specie),
-                dashboardPdfTesto(stagione.femmina_anello),
+                anelloFemmina.rna,
+                anelloFemmina.anno,
+                anelloFemmina.numero,
                 dashboardPdfTesto(stagione.femmina_mutazione),
                 dashboardPdfTesto(femmina?.specie),
                 String(covateCoppia.length)
@@ -2001,10 +2140,10 @@ async function esportaDashboardPDF() {
 
         y = dashboardPdfTabella(
             doc,
-            ["Coppia", "Anello maschio", "Mutazione", "Specie", "Anello femmina", "Mutazione", "Specie", "Covate"],
+            ["Coppia", "RNA M", "Anno M", "N. M", "Mutazione M", "Specie M", "RNA F", "Anno F", "N. F", "Mutazione F", "Specie F", "Covate"],
             righeCoppie,
             y,
-            { styles: { fontSize: 6.5 } }
+            { styles: { fontSize: 5.8, cellPadding: 1.5 } }
         );
 
         // 8. Dettaglio completo di ogni covata, uovo e pullo.
@@ -2048,8 +2187,10 @@ async function esportaDashboardPDF() {
                     ["Speratura prevista", dashboardPdfData(covata.data_speratura_prevista), "Speratura effettiva", dashboardPdfData(covata.data_speratura_effettiva)],
                     ["Uova deposte (dato covata)", dashboardPdfTesto(covata.uova_deposte), "Uova feconde (dato covata)", dashboardPdfTesto(covata.uova_feconde)],
                     ["Schiusa prevista", dashboardPdfData(covata.data_schiusa_prevista), "Schiusa effettiva", dashboardPdfData(covata.data_schiusa_effettiva)],
-                    ["Maschio storico", dashboardPdfTesto(covata.maschio_anello), "Mutazione maschio", dashboardPdfTesto(covata.maschio_mutazione)],
-                    ["Femmina storica", dashboardPdfTesto(covata.femmina_anello), "Mutazione femmina", dashboardPdfTesto(covata.femmina_mutazione)],
+                    ["RNA maschio storico", dashboardPdfAnello(covata.maschio_anello).rna, "Anno maschio", dashboardPdfAnello(covata.maschio_anello).anno],
+                    ["Numero anello maschio", dashboardPdfAnello(covata.maschio_anello).numero, "Mutazione maschio", dashboardPdfTesto(covata.maschio_mutazione)],
+                    ["RNA femmina storica", dashboardPdfAnello(covata.femmina_anello).rna, "Anno femmina", dashboardPdfAnello(covata.femmina_anello).anno],
+                    ["Numero anello femmina", dashboardPdfAnello(covata.femmina_anello).numero, "Mutazione femmina", dashboardPdfTesto(covata.femmina_mutazione)],
                     ["Note", dashboardPdfTesto(covata.note), "", ""]
                 ],
                 y
@@ -2073,13 +2214,17 @@ async function esportaDashboardPDF() {
             y = dashboardPdfTitolo(doc, "Pulli della covata", y);
             y = dashboardPdfTabella(
                 doc,
-                ["Anello", "Sesso", "Mutazione", "Nascita", "Inanellamento", "Svezzamento", "Stato", "Uovo origine", "Riproduttore in archivio", "Note"],
+                ["RNA", "Anno", "N. anello", "Sesso", "Mutazione", "Nascita", "Inanellamento", "Svezzamento", "Stato", "Uovo origine", "RNA soggetto archivio", "Anno soggetto", "N. soggetto", "Note"],
                 covata._pulli.map(pullo => {
                     const uovoOrigine = covata._uova.find(uovo => uovo.id === pullo.uovo_id);
                     const riproduttoreCollegato = albero.get(pullo.riproduttore_id);
+                    const anelloPullo = dashboardPdfAnello(pullo.anello);
+                    const anelloArchivio = dashboardPdfAnello(riproduttoreCollegato?.anello);
 
                     return [
-                        dashboardPdfTesto(pullo.anello),
+                        anelloPullo.rna,
+                        anelloPullo.anno,
+                        anelloPullo.numero,
                         dashboardPdfTesto(pullo.sesso),
                         dashboardPdfTesto(pullo.mutazione),
                         dashboardPdfData(pullo.data_nascita),
@@ -2087,17 +2232,16 @@ async function esportaDashboardPDF() {
                         dashboardPdfData(pullo.data_svezzamento),
                         dashboardPdfTesto(pullo.stato),
                         dashboardPdfTesto(uovoOrigine?.numero),
-                        dashboardPdfTesto(
-                            riproduttoreCollegato?.anello,
-                            pullo.riproduttore_id ? "Collegamento non trovato" : "Non collegato"
-                        ),
+                        riproduttoreCollegato ? anelloArchivio.rna : (pullo.riproduttore_id ? "Collegamento non trovato" : "Non collegato"),
+                        riproduttoreCollegato ? anelloArchivio.anno : "—",
+                        riproduttoreCollegato ? anelloArchivio.numero : "—",
                         dashboardPdfTesto(pullo.note)
                     ];
                 }),
                 y,
                 {
                     styles: { fontSize: 6 },
-                    columnStyles: { 9: { cellWidth: 38 } }
+                    columnStyles: { 13: { cellWidth: 30 } }
                 }
             );
         }
@@ -2114,35 +2258,43 @@ async function esportaDashboardPDF() {
                 const padre = albero.get(soggetto.padre_id);
                 const madre = albero.get(soggetto.madre_id);
 
+                const anelloSoggetto = dashboardPdfAnello(soggetto.anello);
+                const anelloPadre = dashboardPdfAnello(padre?.anello);
+                const anelloMadre = dashboardPdfAnello(madre?.anello);
                 return [
-                    dashboardPdfTesto(soggetto.anello),
+                    anelloSoggetto.rna, anelloSoggetto.anno, anelloSoggetto.numero,
                     dashboardPdfTesto(soggetto.sesso),
                     dashboardPdfTesto(soggetto.specie),
                     dashboardPdfTesto(soggetto.mutazione),
-                    dashboardPdfTesto(padre?.anello, "Non registrato"),
-                    dashboardPdfTesto(madre?.anello, "Non registrata"),
+                    anelloPadre.rna, anelloPadre.anno, anelloPadre.numero,
+                    anelloMadre.rna, anelloMadre.anno, anelloMadre.numero,
                     dashboardPdfData(soggetto.data_nascita)
                 ];
             });
 
         y = dashboardPdfTabella(
             doc,
-            ["Soggetto", "Sesso", "Specie", "Mutazione", "Padre", "Madre", "Nascita"],
+            ["RNA", "Anno", "N. anello", "Sesso", "Specie", "Mutazione", "RNA padre", "Anno padre", "N. padre", "RNA madre", "Anno madre", "N. madre", "Nascita"],
             righeGenealogia,
             y,
-            { styles: { fontSize: 6.5 } }
+            { styles: { fontSize: 5.5, cellPadding: 1.2 } }
         );
 
         // 10. Le dichiarazioni manuali restano distinte dalla genealogia biologica.
         y = dashboardPdfTitolo(doc, "5. DICHIARAZIONI DI PARENTELA", y);
 
+        const formatoAnelloDichiarazione = id => {
+            const soggetto = albero.get(id);
+            const parti = dashboardPdfAnello(soggetto?.anello);
+            return [parti.rna, parti.anno, parti.numero].join(" / ");
+        };
         const righeDichiarazioni = dichiarazioni.map(dichiarazione => [
-            dashboardPdfTesto(albero.get(dichiarazione.soggetto_a_id)?.anello),
-            dashboardPdfTesto(albero.get(dichiarazione.soggetto_b_id)?.anello),
+            formatoAnelloDichiarazione(dichiarazione.soggetto_a_id),
+            formatoAnelloDichiarazione(dichiarazione.soggetto_b_id),
             dashboardPdfTesto(dichiarazione.tipo_parentela),
             dashboardPdfTesto(dichiarazione.linea_parentela),
-            dashboardPdfTesto(albero.get(dichiarazione.genitore_id)?.anello),
-            dashboardPdfTesto(albero.get(dichiarazione.figlio_id)?.anello),
+            formatoAnelloDichiarazione(dichiarazione.genitore_id),
+            formatoAnelloDichiarazione(dichiarazione.figlio_id),
             dashboardPdfTesto(dichiarazione.descrizione_parentela),
             dashboardPdfTesto(dichiarazione.provenienza),
             dashboardPdfTesto(dichiarazione.note)

@@ -245,8 +245,16 @@ La data di inanellamento viene calcolata automaticamente dalla data di nascita e
 <form id="chickForm">
 <div class="grid">
 <div>
-<label>Anello</label>
-<input id="newChickRing" type="text">
+<label>RNA</label>
+<input id="newChickRNA" type="text" maxlength="30" autocomplete="off" placeholder="RNA allevatore">
+</div>
+<div>
+<label>Anno anello</label>
+<input id="newChickYear" type="text" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" placeholder="Es. 2026">
+</div>
+<div>
+<label>Numero anello</label>
+<input id="newChickNumber" type="text" inputmode="numeric" maxlength="12" pattern="[0-9]+" placeholder="Es. 015">
 </div>
 
 <div>
@@ -388,6 +396,7 @@ let uova=[];
 let pulli=[];
 let caricamentoInCorso=false;
 let conteggiSvuotamentoCaricati=false;
+let rnaAllevatore="";
 
 const ESITI=[
  "Da verificare",
@@ -456,6 +465,34 @@ function makeField(labelText,id,type,value,options){
  wrap.appendChild(input);
 
  return {wrap,input};
+}
+
+/* RNA ALLEVATORE E NUMERI ANELLO */
+
+function scomponiAnello(anello){
+ const match=String(anello||"").trim().match(/^([A-Za-z0-9]+)-(\d{4})-(\d+)$/);
+ return match?{rna:match[1].toUpperCase(),anno:match[2],numero:match[3]}:{rna:"",anno:"",numero:""};
+}
+
+function componiAnello(rna,anno,numero){
+ const codice=String(rna||"").trim().toUpperCase();
+ const annoValore=String(anno||"").trim();
+ const numeroValore=String(numero||"").trim();
+ if(!annoValore&&!numeroValore)return null;
+ if(!codice)throw new Error("Inserisci l'RNA dell'allevatore o quello riportato sull'anello.");
+ if(!/^[A-Z0-9]+$/.test(codice))throw new Error("RNA non valido: usa soltanto lettere e numeri.");
+ if(!/^\d{4}$/.test(annoValore))throw new Error("L'anno dell'anello deve contenere quattro cifre.");
+ if(!/^\d+$/.test(numeroValore))throw new Error("Il numero dell'anello deve contenere soltanto cifre.");
+ return codice+"-"+annoValore+"-"+numeroValore;
+}
+
+async function caricaRnaAllevatore(){
+ const {data:userData,error:userError}=await client.auth.getUser();
+ if(userError||!userData?.user?.id)throw new Error("Impossibile verificare l'account per caricare l'RNA.");
+ const {data,error}=await client.from("impostazioni_allevatore").select("rna").eq("user_id",userData.user.id).maybeSingle();
+ if(error)throw new Error("Impossibile caricare l'RNA dell'allevatore: "+error.message);
+ rnaAllevatore=String(data?.rna||"").trim().toUpperCase();
+ $("newChickRNA").value=rnaAllevatore;
 }
 
 /* DATE */
@@ -853,10 +890,11 @@ function renderChickCards(){
   const card=makeElement("div","item");
   const egg=uova.find(u=>u.id===chick.uovo_id);
 
-  card.appendChild(makeElement(
-   "h3","",
-   chick.anello?"Pullo - Anello "+chick.anello:"Pullo senza anello"
-  ));
+  const anelloTitolo=scomponiAnello(chick.anello);
+  const testoAnelloTitolo=anelloTitolo.rna
+   ? "Pullo - RNA: "+anelloTitolo.rna+" · Anno: "+anelloTitolo.anno+" · N.: "+anelloTitolo.numero
+   : (chick.anello?"Pullo - Anello "+chick.anello:"Pullo senza anello");
+  card.appendChild(makeElement("h3","",testoAnelloTitolo));
 
   card.appendChild(makeElement(
    "p","muted small",
@@ -864,7 +902,16 @@ function renderChickCards(){
   ));
 
   const grid=makeElement("div","grid");
-  const ring=makeField("Anello","chick-edit-ring-"+chick.id,"text",chick.anello);
+  const anelloEsistente=anelloTitolo;
+  const ringRNA=makeField("RNA","chick-edit-rna-"+chick.id,"text",anelloEsistente.rna||rnaAllevatore);
+  const ringYear=makeField("Anno anello","chick-edit-year-"+chick.id,"text",anelloEsistente.anno);
+  const ringNumber=makeField("Numero anello","chick-edit-number-"+chick.id,"text",anelloEsistente.numero);
+  [ringRNA,ringYear,ringNumber].forEach(field=>{
+   if(chick.riproduttore_id)field.input.readOnly=true;
+  });
+  if(chick.riproduttore_id){
+   card.appendChild(makeElement("p","muted small","Anello non modificabile qui: il pullo è già collegato all'archivio riproduttori."));
+  }
 
   const sex=makeField("Sesso","chick-edit-sex-"+chick.id,"select",chick.sesso||"",[
    {value:"",label:"Da determinare"},
@@ -897,7 +944,7 @@ function renderChickCards(){
    "date",chick.data_svezzamento
   );
 
-  [ring,sex,mutation,birth,ringDate,weaning].forEach(field=>{
+  [ringRNA,ringYear,ringNumber,sex,mutation,birth,ringDate,weaning].forEach(field=>{
    grid.appendChild(field.wrap);
   });
 
@@ -970,7 +1017,7 @@ function renderChicks(){
  const thead=makeElement("thead");
  const headerRow=makeElement("tr");
 
- ["Anello","Sesso","Mutazione","Nascita","Inanellamento","Svezzamento","Stato","Uovo"].forEach(label=>{
+ ["RNA","Anno","Numero anello","Sesso","Mutazione","Nascita","Inanellamento","Svezzamento","Stato","Uovo"].forEach(label=>{
   headerRow.appendChild(makeElement("th","",label));
  });
 
@@ -983,8 +1030,11 @@ function renderChicks(){
   const row=makeElement("tr");
   const egg=uova.find(u=>u.id===chick.uovo_id);
 
+  const anelloParti=scomponiAnello(chick.anello);
   const values=[
-   chick.anello||"—",
+   anelloParti.rna||chick.anello||"—",
+   anelloParti.anno||"—",
+   anelloParti.numero||"—",
    chick.sesso||"—",
    chick.mutazione||"—",
    formatDate(chick.data_nascita)||"—"
@@ -1251,11 +1301,16 @@ async function addChick(){
 
   const birth=$("newChickBirth").value||null;
   const ringDate=addDays(birth,$("giorni_inanellamento").value);
+  const anello=componiAnello(
+   $("newChickRNA").value,
+   $("newChickYear").value,
+   $("newChickNumber").value
+  );
 
   const {error}=await client.from("pulli").insert({
    covata_id:covata.id,
    uovo_id:selectedEgg||null,
-   anello:$("newChickRing").value.trim()||null,
+   anello:anello,
    sesso:$("newChickSex").value||null,
    mutazione:$("newChickMutation").value.trim()||null,
    data_nascita:birth,
@@ -1268,6 +1323,7 @@ async function addChick(){
   if(error)throw error;
 
   $("chickForm").reset();
+  $("newChickRNA").value=rnaAllevatore;
   updateNewChickRingDate();
 
   await refreshData();
@@ -1304,9 +1360,14 @@ async function updateChick(id,button){
  try{
   const birth=$("chick-edit-birth-"+id).value||null;
   const ringDate=addDays(birth,$("giorni_inanellamento").value);
+  const anello=componiAnello(
+   $("chick-edit-rna-"+id).value,
+   $("chick-edit-year-"+id).value,
+   $("chick-edit-number-"+id).value
+  );
 
   const {error}=await client.from("pulli").update({
-   anello:$("chick-edit-ring-"+id).value||null,
+   anello:anello,
    sesso:$("chick-edit-sex-"+id).value||null,
    mutazione:$("chick-edit-mutation-"+id).value||null,
    data_nascita:birth,
@@ -1567,6 +1628,11 @@ async function checkSession(){
  }
 
  hide("login");
+ try{
+  await caricaRnaAllevatore();
+ }catch(rnaError){
+  message("newChickMessage",rnaError.message,"error");
+ }
  await loadSheet();
 }
 
@@ -1600,6 +1666,11 @@ $("loginForm").addEventListener("submit",async e=>{
  }
 
  hide("login");
+ try{
+  await caricaRnaAllevatore();
+ }catch(rnaError){
+  message("newChickMessage",rnaError.message,"error");
+ }
  await loadSheet();
 });
 

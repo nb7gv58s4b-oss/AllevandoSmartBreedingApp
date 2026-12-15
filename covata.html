@@ -42,6 +42,15 @@ button.secondary{background:#64756a}
 .tableActionButton{padding:8px 10px;font-size:12px;white-space:nowrap}
 #toggleChickEdits{margin-top:12px}
 
+/* GENEALOGIA DELLA COPPIA */
+.genealogyGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+.genealogyCard{border:1px solid #dce5de;border-radius:10px;padding:14px;background:#fbfdfb;min-width:0}
+.genealogyCard h3{margin:0 0 10px}
+.genealogyCard p{margin:6px 0;font-size:14px;overflow-wrap:anywhere}
+.genealogyRelation{padding:10px 12px;border-radius:8px;background:#f1f6f2;margin:8px 0;font-size:14px}
+.genealogyBadge{display:inline-block;padding:4px 8px;border-radius:14px;background:#e5efe7;color:#285b3d;font-size:11px;font-weight:bold;margin:3px 4px 3px 0}
+@media(max-width:550px){.genealogyGrid{grid-template-columns:1fr}}
+
 /* SVUOTA SCHEDA */
 .dangerPanel{border:2px solid #b42318;background:#fffafa}
 .dangerPanel h2{color:#b42318}
@@ -93,6 +102,13 @@ button.secondary{background:#64756a}
 <h2 id="sheetTitle">Scheda covata</h2>
 <p id="pairInfo" class="muted"></p>
 <p id="seasonInfo" class="muted"></p>
+</div>
+
+<div class="panel" id="genealogyPanel">
+<h2>Genealogia e parentela dei riproduttori</h2>
+<p class="muted">Consultazione della genealogia biologica registrata e delle eventuali parentele dichiarate per il maschio e la femmina della coppia.</p>
+<div id="genealogyContent"><p class="muted">Caricamento delle informazioni genealogiche...</p></div>
+<p class="muted small">Le dichiarazioni dell'allevatore sono visualizzate separatamente dalla genealogia biologica e non modificano i coefficienti genetici. L'assenza di risultati non dimostra l'assenza di parentela quando la genealogia è incompleta.</p>
 </div>
 
 <div class="panel">
@@ -1002,6 +1018,94 @@ function renderChicks(){
  renderChickCards();
 }
 
+/* GENEALOGIA E PARENTELA DEI RIPRODUTTORI */
+
+function genealogyText(value){
+ return value===null||value===undefined||value===""?"Non registrato":String(value);
+}
+
+function renderAncestorLine(label,ancestor){
+ const line=makeElement("p");
+ const strong=makeElement("strong","",label+": ");
+ line.appendChild(strong);
+ line.appendChild(document.createTextNode(ancestor
+  ? [ancestor.anello||"Anello non indicato",ancestor.sesso||"",ancestor.mutazione||""].filter(Boolean).join(" · ")
+  : "Non presente nell'archivio genealogico"));
+ return line;
+}
+
+function renderBreederGenealogy(area,label,breeder,ancestorMap){
+ const card=makeElement("div","genealogyCard");
+ card.appendChild(makeElement("h3","",label));
+ if(!breeder){
+  card.appendChild(makeElement("p","muted","Riproduttore non collegato all'archivio genealogico."));
+  area.appendChild(card);
+  return;
+ }
+ card.appendChild(makeElement("p","", "Anello: "+genealogyText(breeder.anello)));
+ card.appendChild(makeElement("p","", "Sesso: "+genealogyText(breeder.sesso)));
+ card.appendChild(makeElement("p","", "Mutazione: "+genealogyText(breeder.mutazione)));
+ card.appendChild(makeElement("p","", "Specie: "+genealogyText(breeder.specie)));
+ card.appendChild(renderAncestorLine("Padre",ancestorMap.get(breeder.padre_id)));
+ card.appendChild(renderAncestorLine("Madre",ancestorMap.get(breeder.madre_id)));
+ area.appendChild(card);
+}
+
+async function loadGenealogy(){
+ const area=$("genealogyContent");
+ area.replaceChildren();
+ const male=coppia?.maschio||null;
+ const female=coppia?.femmina||null;
+ const ancestorIds=[male?.padre_id,male?.madre_id,female?.padre_id,female?.madre_id].filter(Boolean);
+ const ancestorMap=new Map();
+
+ if(ancestorIds.length){
+  const uniqueIds=[...new Set(ancestorIds)];
+  const {data,error}=await client.from("riproduttori")
+   .select("id,anello,sesso,mutazione,specie")
+   .in("id",uniqueIds);
+  if(error)throw error;
+  (Array.isArray(data)?data:[]).forEach(item=>ancestorMap.set(item.id,item));
+ }
+
+ const grid=makeElement("div","genealogyGrid");
+ renderBreederGenealogy(grid,"Maschio",male,ancestorMap);
+ renderBreederGenealogy(grid,"Femmina",female,ancestorMap);
+ area.appendChild(grid);
+
+ const relationTitle=makeElement("h3","","Relazioni di parentela tra i riproduttori");
+ relationTitle.style.marginTop="18px";
+ area.appendChild(relationTitle);
+
+ if(!male?.id||!female?.id){
+  area.appendChild(makeElement("p","muted","Non è possibile analizzare la parentela: uno o entrambi i riproduttori non risultano collegati all'archivio."));
+  return;
+ }
+
+ const {data:relations,error:relationError}=await client.rpc("analizza_parentela_soggetti",{
+  p_soggetto_a:male.id,
+  p_soggetto_b:female.id
+ });
+ if(relationError)throw relationError;
+ const rows=Array.isArray(relations)?relations:[];
+ if(!rows.length){
+  area.appendChild(makeElement("p","muted","Non risultano relazioni registrate o riconosciute tra i due riproduttori."));
+  return;
+ }
+ rows.forEach(row=>{
+  const box=makeElement("div","genealogyRelation");
+  const title=makeElement("strong","",row.denominazione||row.descrizione_parentela||row.tipo_parentela||"Relazione di parentela");
+  box.appendChild(title);
+  const source= row.provenienza==="genealogia_registrata"?"Genealogia biologica registrata":"Parentela dichiarata";
+  box.appendChild(makeElement("span","genealogyBadge",source));
+  if(row.linea_parentela&&row.linea_parentela!=="non_determinata"){
+   box.appendChild(makeElement("span","genealogyBadge","Linea "+row.linea_parentela));
+  }
+  if(row.note)box.appendChild(makeElement("p","muted",row.note));
+  area.appendChild(box);
+ });
+}
+
 /* CARICAMENTO DATI */
 
 async function refreshData(){
@@ -1052,6 +1156,12 @@ async function loadSheet(){
   coppia=data.coppia||null;
   uova=Array.isArray(data.uova)?data.uova:[];
   pulli=Array.isArray(data.pulli)?data.pulli:[];
+
+   try{
+    await loadGenealogy();
+   }catch(genealogyError){
+    $("genealogyContent").replaceChildren(makeElement("p","error","Impossibile caricare le informazioni genealogiche: "+genealogyError.message));
+   }
 
   $("sheetTitle").textContent="Covata n. "+covata.numero;
   $("pairInfo").textContent="Coppia: "+(data.coppia?.codice||"");

@@ -191,16 +191,24 @@ margin:4px 0;
 <h3>Maschio</h3>
 <label for="setupMaschioSpecie">Specie maschio</label>
 <input id="setupMaschioSpecie" type="text" required autocomplete="off" placeholder="Es. Diamante di Gould">
-<label for="setupMaschioAnello">Numero anello maschio</label>
-<input id="setupMaschioAnello" type="text" required autocomplete="off" placeholder="Inserisci il numero dell'anello">
+<label for="setupMaschioRNA">RNA maschio</label>
+<input id="setupMaschioRNA" type="text" required maxlength="30" autocomplete="off" placeholder="RNA allevatore o provenienza">
+<label for="setupMaschioAnno">Anno anello maschio</label>
+<input id="setupMaschioAnno" type="text" required inputmode="numeric" maxlength="4" pattern="[0-9]{4}" placeholder="Es. 2026">
+<label for="setupMaschioNumero">Numero anello maschio</label>
+<input id="setupMaschioNumero" type="text" required inputmode="numeric" maxlength="12" pattern="[0-9]+" placeholder="Es. 015">
 <label for="setupMaschioMutazione">Mutazione maschio (facoltativa)</label>
 <input id="setupMaschioMutazione" type="text" autocomplete="off" placeholder="Inserisci la mutazione, se conosciuta">
 <hr>
 <h3>Femmina</h3>
 <label for="setupFemminaSpecie">Specie femmina</label>
 <input id="setupFemminaSpecie" type="text" required autocomplete="off" placeholder="Es. Diamante di Gould">
-<label for="setupFemminaAnello">Numero anello femmina</label>
-<input id="setupFemminaAnello" type="text" required autocomplete="off" placeholder="Inserisci il numero dell'anello">
+<label for="setupFemminaRNA">RNA femmina</label>
+<input id="setupFemminaRNA" type="text" required maxlength="30" autocomplete="off" placeholder="RNA allevatore o provenienza">
+<label for="setupFemminaAnno">Anno anello femmina</label>
+<input id="setupFemminaAnno" type="text" required inputmode="numeric" maxlength="4" pattern="[0-9]{4}" placeholder="Es. 2026">
+<label for="setupFemminaNumero">Numero anello femmina</label>
+<input id="setupFemminaNumero" type="text" required inputmode="numeric" maxlength="12" pattern="[0-9]+" placeholder="Es. 015">
 <label for="setupFemminaMutazione">Mutazione femmina (facoltativa)</label>
 <input id="setupFemminaMutazione" type="text" autocomplete="off" placeholder="Inserisci la mutazione, se conosciuta">
 <button id="setupButton" type="submit">Crea la coppia e apri la scheda</button>
@@ -430,6 +438,8 @@ let stagioneSelezionata=null;
 let soggettiMaschi=[];
 let soggettiFemmine=[];
 let richiestaConsanguineita=0;
+let rnaAllevatore="";
+let impostazioniRnaCaricate=false;
 let dichiarazioneParentelaInModifica=null;
 let risultatiParentelaCorrenti=[];
 let richiestaAnalisiParentela=0;
@@ -1219,20 +1229,66 @@ $("emptyCountChicks").textContent=numeroPulli;
 }
 
 // --------------------------------------------------
+// RNA ALLEVATORE E COMPOSIZIONE NUMERO ANELLO
+// --------------------------------------------------
+
+function formattaAnelloInTreParti(anello){
+const match=String(anello||"").trim().match(/^([A-Za-z0-9]+)-(\d{4})-(\d+)$/);
+if(!match)return anello||"Non indicato";
+return "RNA: "+match[1].toUpperCase()+" · Anno: "+match[2]+" · N.: "+match[3];
+}
+
+function componiAnelloDaCampi(prefix){
+const rna=$(prefix+"RNA").value.trim().toUpperCase();
+const anno=$(prefix+"Anno").value.trim();
+const numero=$(prefix+"Numero").value.trim();
+if(!/^[A-Z0-9]+$/.test(rna))throw new Error("RNA non valido: usa soltanto lettere e numeri.");
+if(!/^\d{4}$/.test(anno))throw new Error("L'anno dell'anello deve contenere quattro cifre.");
+if(!/^\d+$/.test(numero))throw new Error("Il numero dell'anello deve contenere soltanto cifre.");
+return rna+"-"+anno+"-"+numero;
+}
+
+async function caricaRnaAllevatore(){
+if(impostazioniRnaCaricate)return rnaAllevatore;
+const {data:userData,error:userError}=await client.auth.getUser();
+if(userError||!userData?.user?.id)throw new Error("Impossibile verificare l'account per caricare l'RNA.");
+const {data,error}=await client.from("impostazioni_allevatore").select("rna").eq("user_id",userData.user.id).maybeSingle();
+if(error)throw new Error("Impossibile caricare l'RNA dell'allevatore: "+error.message);
+rnaAllevatore=String(data?.rna||"").trim().toUpperCase();
+impostazioniRnaCaricate=true;
+return rnaAllevatore;
+}
+
+async function precompilaRnaPrimaConfigurazione(){
+try{
+const rna=await caricaRnaAllevatore();
+if(rna){
+$("setupMaschioRNA").value=rna;
+$("setupFemminaRNA").value=rna;
+}
+}catch(error){
+message("setupMessage",error.message,"error");
+}
+}
+
+// --------------------------------------------------
 // PRIMA CONFIGURAZIONE NFC
 // --------------------------------------------------
 
 $("firstSetupForm").addEventListener("submit",async e=>{
 e.preventDefault();
 const maschioSpecie=$("setupMaschioSpecie").value.trim();
-const maschioAnello=$("setupMaschioAnello").value.trim();
 const maschioMutazione=$("setupMaschioMutazione").value.trim();
 const femminaSpecie=$("setupFemminaSpecie").value.trim();
-const femminaAnello=$("setupFemminaAnello").value.trim();
 const femminaMutazione=$("setupFemminaMutazione").value.trim();
+let maschioAnello;
+let femminaAnello;
+try{
+maschioAnello=componiAnelloDaCampi("setupMaschio");
+femminaAnello=componiAnelloDaCampi("setupFemmina");
+}catch(error){message("setupMessage",error.message,"error");return}
 
 if(!maschioSpecie||!femminaSpecie){message("setupMessage","Inserisci la specie di entrambi i riproduttori.","error");return}
-if(!maschioAnello||!femminaAnello){message("setupMessage","Inserisci entrambi i numeri di anello.","error");return}
 if(normalizza(maschioAnello)===normalizza(femminaAnello)){message("setupMessage","Maschio e femmina non possono avere lo stesso numero di anello.","error");return}
 if(!codiceTag){message("setupMessage","Codice Smart Card mancante.","error");return}
 
@@ -1432,9 +1488,9 @@ card.appendChild(info);
 const parents=document.createElement("div");
 parents.className="parentSnapshot";
 const male=document.createElement("p");
-male.textContent="Maschio: "+(c.maschio_anello||"Non indicato")+" · Mutazione: "+(c.maschio_mutazione||"Non indicata");
+male.textContent="Maschio: "+formattaAnelloInTreParti(c.maschio_anello)+" · Mutazione: "+(c.maschio_mutazione||"Non indicata");
 const female=document.createElement("p");
-female.textContent="Femmina: "+(c.femmina_anello||"Non indicato")+" · Mutazione: "+(c.femmina_mutazione||"Non indicata");
+female.textContent="Femmina: "+formattaAnelloInTreParti(c.femmina_anello)+" · Mutazione: "+(c.femmina_mutazione||"Non indicata");
 parents.append(male,female);
 card.appendChild(parents);
 const eggs=document.createElement("p");
@@ -1526,6 +1582,7 @@ return;
 
 if(data&&data.successo===true&&data.stato==="da_configurare"){
 hide("main");show("firstSetup");message("globalMessage","");
+await precompilaRnaPrimaConfigurazione();
 return;
 }
 

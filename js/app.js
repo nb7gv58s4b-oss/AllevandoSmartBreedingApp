@@ -12,6 +12,8 @@ const listaCoppie = document.getElementById("lista-coppie");
 const numeroCoppie = document.getElementById("numero-coppie");
 
 const annoDashboard = document.getElementById("anno-dashboard");
+const exportPdfButton = document.getElementById("export-dashboard-pdf-button");
+const exportPdfMessage = document.getElementById("export-dashboard-pdf-message");
 const statSoggetti = document.getElementById("stat-soggetti");
 const statUova = document.getElementById("stat-uova");
 const statPulli = document.getElementById("stat-pulli");
@@ -706,6 +708,10 @@ async function caricaAnniDashboard() {
     }
 
     annoDashboard.value = String(annoSelezionato);
+
+    if (exportPdfButton) {
+        exportPdfButton.disabled = false;
+    }
 }
 
 annoDashboard.addEventListener("change", async function() {
@@ -1527,6 +1533,676 @@ async function caricaPromemoria() {
         listaPromemoria.appendChild(card);
     });
 }
+
+
+// --------------------------------------------------
+// ESPORTAZIONE PDF COMPLETA DALLA DASHBOARD
+// Esporta tutti i dati dell'allevamento per l'anno selezionato.
+// --------------------------------------------------
+
+function dashboardPdfTesto(valore, fallback = "Non indicato") {
+    if (valore === null || valore === undefined || String(valore).trim() === "") {
+        return fallback;
+    }
+    return String(valore);
+}
+
+function dashboardPdfData(valore) {
+    return valore ? formattaData(String(valore)) : "Non indicata";
+}
+
+function dashboardPdfTitolo(doc, titolo, y) {
+    if (y > 185) {
+        doc.addPage();
+        y = 18;
+    }
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(12);
+    doc.setTextColor(40, 91, 61);
+    doc.text(titolo, 14, y);
+
+    return y + 7;
+}
+
+function dashboardPdfTabella(doc, intestazioni, righe, y, opzioni = {}) {
+    const corpo = righe.length
+        ? righe
+        : [intestazioni.map((_, indice) => indice === 0 ? "Nessun dato registrato" : "")];
+
+    doc.autoTable({
+        startY: y,
+        head: [intestazioni],
+        body: corpo,
+        theme: "grid",
+        margin: { left: 14, right: 14 },
+        styles: {
+            font: "helvetica",
+            fontSize: 7,
+            cellPadding: 2,
+            overflow: "linebreak",
+            valign: "top"
+        },
+        headStyles: {
+            fillColor: [40, 91, 61],
+            textColor: 255,
+            fontStyle: "bold"
+        },
+        ...(opzioni || {})
+    });
+
+    return doc.lastAutoTable.finalY + 7;
+}
+
+async function dashboardPdfCaricaPagine(creaQuery, descrizione) {
+    const risultati = [];
+    const dimensionePagina = 1000;
+    let offset = 0;
+
+    while (true) {
+        const { data, error } = await creaQuery().range(
+            offset,
+            offset + dimensionePagina - 1
+        );
+
+        if (error) {
+            throw new Error(descrizione + ": " + error.message);
+        }
+
+        const pagina = data || [];
+        risultati.push(...pagina);
+
+        if (pagina.length < dimensionePagina) {
+            break;
+        }
+
+        offset += dimensionePagina;
+    }
+
+    return risultati;
+}
+
+async function dashboardPdfCaricaPerIds(tabella, colonna, ids, descrizione) {
+    const risultati = [];
+    const idsUnici = [...new Set((ids || []).filter(Boolean))];
+
+    for (let indice = 0; indice < idsUnici.length; indice += 100) {
+        const gruppo = idsUnici.slice(indice, indice + 100);
+        let offset = 0;
+        const dimensionePagina = 1000;
+
+        while (true) {
+            const { data, error } = await client
+                .from(tabella)
+                .select("*")
+                .in(colonna, gruppo)
+                .range(offset, offset + dimensionePagina - 1);
+
+            if (error) {
+                throw new Error(descrizione + ": " + error.message);
+            }
+
+            const pagina = data || [];
+            risultati.push(...pagina);
+
+            if (pagina.length < dimensionePagina) {
+                break;
+            }
+
+            offset += dimensionePagina;
+        }
+    }
+
+    return risultati;
+}
+
+async function dashboardPdfCaricaAlbero(idsIniziali, userId) {
+    const albero = new Map();
+    let daCaricare = [...new Set((idsIniziali || []).filter(Boolean))];
+
+    // Risale tutti gli antenati disponibili. Il controllo della mappa
+    // evita cicli e richieste ripetute in caso di dati genealogici errati.
+    while (daCaricare.length > 0) {
+        const gruppo = daCaricare.splice(0, 100)
+            .filter(id => id && !albero.has(id));
+
+        if (gruppo.length === 0) {
+            continue;
+        }
+
+        const { data, error } = await client
+            .from("riproduttori")
+            .select("id,user_id,anello,sesso,mutazione,specie,data_nascita,padre_id,madre_id,origine,stato,note")
+            .eq("user_id", userId)
+            .in("id", gruppo);
+
+        if (error) {
+            throw new Error("Lettura della genealogia: " + error.message);
+        }
+
+        const nuoviId = [];
+
+        (data || []).forEach(soggetto => {
+            albero.set(soggetto.id, soggetto);
+
+            if (soggetto.padre_id && !albero.has(soggetto.padre_id)) {
+                nuoviId.push(soggetto.padre_id);
+            }
+
+            if (soggetto.madre_id && !albero.has(soggetto.madre_id)) {
+                nuoviId.push(soggetto.madre_id);
+            }
+        });
+
+        daCaricare.push(...new Set(nuoviId));
+    }
+
+    return albero;
+}
+
+async function dashboardPdfCaricaDichiarazioni(idsSoggetti, userId) {
+    const dichiarazioni = new Map();
+    const colonneCollegamento = [
+        "soggetto_a_id",
+        "soggetto_b_id",
+        "genitore_id",
+        "figlio_id"
+    ];
+    const ids = [...new Set((idsSoggetti || []).filter(Boolean))];
+
+    for (let indice = 0; indice < ids.length; indice += 100) {
+        const gruppo = ids.slice(indice, indice + 100);
+
+        for (const colonna of colonneCollegamento) {
+            const { data, error } = await client
+                .from("dichiarazioni_parentela")
+                .select("*")
+                .eq("user_id", userId)
+                .in(colonna, gruppo);
+
+            if (error) {
+                throw new Error("Lettura delle dichiarazioni di parentela: " + error.message);
+            }
+
+            (data || []).forEach(dichiarazione => {
+                dichiarazioni.set(dichiarazione.id, dichiarazione);
+            });
+        }
+    }
+
+    return [...dichiarazioni.values()];
+}
+
+async function esportaDashboardPDF() {
+    const anno = Number(annoDashboard.value);
+
+    if (!Number.isInteger(anno) || anno <= 0) {
+        exportPdfMessage.textContent = "Seleziona una stagione riproduttiva.";
+        exportPdfMessage.style.color = "#b42318";
+        return;
+    }
+
+    if (!window.jspdf || !window.jspdf.jsPDF) {
+        exportPdfMessage.textContent =
+            "Libreria PDF non disponibile. Ricarica la pagina e riprova.";
+        exportPdfMessage.style.color = "#b42318";
+        return;
+    }
+
+    exportPdfButton.disabled = true;
+    exportPdfButton.textContent = "Preparazione PDF...";
+    exportPdfMessage.textContent = "Raccolta dei dati della stagione " + anno + "...";
+    exportPdfMessage.style.color = "#52645a";
+
+    try {
+        const { data: utenteData, error: utenteError } = await client.auth.getUser();
+
+        if (utenteError || !utenteData || !utenteData.user || !utenteData.user.id) {
+            throw new Error("Impossibile verificare l'account autenticato.");
+        }
+
+        const userId = utenteData.user.id;
+
+        // 1. Tutte le stagioni dell'anno selezionato: una per ciascuna coppia.
+        const stagioni = await dashboardPdfCaricaPagine(
+            () => client
+                .from("anni_riproduttivi")
+                .select("*")
+                .eq("anno", anno)
+                .order("coppia_id", { ascending: true }),
+            "Lettura delle stagioni"
+        );
+
+        if (stagioni.length === 0) {
+            throw new Error("Non risultano stagioni riproduttive registrate per il " + anno + ".");
+        }
+
+        const mappaStagioni = new Map(stagioni.map(stagione => [stagione.id, stagione]));
+        const idsStagioni = stagioni.map(stagione => stagione.id);
+
+        // 2. Tutte le covate appartenenti a tutte le coppie dell'anno.
+        const covate = await dashboardPdfCaricaPerIds(
+            "covate",
+            "anno_id",
+            idsStagioni,
+            "Lettura delle covate"
+        );
+
+        const idsCovate = covate.map(covata => covata.id);
+
+        // 3. Tutte le uova e tutti i pulli, senza escludere quelli trasferiti.
+        const [uova, pulli] = idsCovate.length
+            ? await Promise.all([
+                dashboardPdfCaricaPerIds("uova", "covata_id", idsCovate, "Lettura delle uova"),
+                dashboardPdfCaricaPerIds("pulli", "covata_id", idsCovate, "Lettura dei pulli")
+            ])
+            : [[], []];
+
+        const coppiaIds = [...new Set(
+            stagioni.map(stagione => stagione.coppia_id).filter(Boolean)
+        )];
+
+        const coppie = coppiaIds.length
+            ? await dashboardPdfCaricaPerIds("coppie", "id", coppiaIds, "Lettura delle coppie")
+            : [];
+
+        const mappaCoppie = new Map(coppie.map(coppia => [coppia.id, coppia]));
+        const mappaUova = new Map();
+
+        uova.forEach(uovo => {
+            if (!mappaUova.has(uovo.covata_id)) {
+                mappaUova.set(uovo.covata_id, []);
+            }
+            mappaUova.get(uovo.covata_id).push(uovo);
+        });
+
+        const mappaPulli = new Map();
+
+        pulli.forEach(pullo => {
+            if (!mappaPulli.has(pullo.covata_id)) {
+                mappaPulli.set(pullo.covata_id, []);
+            }
+            mappaPulli.get(pullo.covata_id).push(pullo);
+        });
+
+        const mappaCovate = new Map(covate.map(covata => [covata.id, covata]));
+
+        covate.forEach(covata => {
+            const stagione = mappaStagioni.get(covata.anno_id);
+            covata._stagione = stagione || null;
+            covata._coppia = stagione
+                ? mappaCoppie.get(stagione.coppia_id) || null
+                : null;
+            covata._uova = mappaUova.get(covata.id) || [];
+            covata._pulli = mappaPulli.get(covata.id) || [];
+
+            covata._uova.sort((a, b) => Number(a.numero || 0) - Number(b.numero || 0));
+            covata._pulli.sort((a, b) =>
+                String(a.data_nascita || "").localeCompare(String(b.data_nascita || ""))
+            );
+        });
+
+        // 4. Recupera i riproduttori attuali e quelli storici indicati nelle covate.
+        const anelliDaCercare = new Set();
+
+        stagioni.forEach(stagione => {
+            if (stagione.maschio_anello) anelliDaCercare.add(stagione.maschio_anello);
+            if (stagione.femmina_anello) anelliDaCercare.add(stagione.femmina_anello);
+        });
+
+        covate.forEach(covata => {
+            if (covata.maschio_anello) anelliDaCercare.add(covata.maschio_anello);
+            if (covata.femmina_anello) anelliDaCercare.add(covata.femmina_anello);
+        });
+
+        const riproduttoriPerAnello = anelliDaCercare.size
+            ? await dashboardPdfCaricaPagine(
+                () => client
+                    .from("riproduttori")
+                    .select("id,user_id,anello,sesso,mutazione,specie,data_nascita,padre_id,madre_id,origine,stato,note")
+                    .eq("user_id", userId)
+                    .in("anello", [...anelliDaCercare]),
+                "Lettura dei riproduttori"
+            )
+            : [];
+
+        const idsGenealogia = new Set();
+
+        covate.forEach(covata => {
+            if (covata.maschio_soggetto_id) idsGenealogia.add(covata.maschio_soggetto_id);
+            if (covata.femmina_soggetto_id) idsGenealogia.add(covata.femmina_soggetto_id);
+        });
+
+        pulli.forEach(pullo => {
+            if (pullo.riproduttore_id) idsGenealogia.add(pullo.riproduttore_id);
+        });
+
+        riproduttoriPerAnello.forEach(soggetto => idsGenealogia.add(soggetto.id));
+
+        const albero = await dashboardPdfCaricaAlbero([...idsGenealogia], userId);
+        const dichiarazioni = await dashboardPdfCaricaDichiarazioni([...albero.keys()], userId);
+
+        const riproduttoriPerAnelloMap = new Map(
+            riproduttoriPerAnello.map(soggetto => [soggetto.anello, soggetto])
+        );
+
+        // 5. Preparazione del documento.
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({
+            orientation: "landscape",
+            unit: "mm",
+            format: "a4"
+        });
+
+        const larghezzaPagina = doc.internal.pageSize.getWidth();
+
+        doc.setProperties({
+            title: "ALLEVANDO - Registro allevamento " + anno,
+            subject: "Registro completo dell'allevamento per la stagione " + anno,
+            author: "ALLEVANDO Smart Breeding"
+        });
+
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(20);
+        doc.setTextColor(40, 91, 61);
+        doc.text("ALLEVANDO Smart Breeding", 14, 17);
+
+        doc.setFontSize(14);
+        doc.setTextColor(38, 53, 44);
+        doc.text("Registro completo della stagione riproduttiva " + anno, 14, 26);
+
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(8);
+        doc.setTextColor(95, 105, 98);
+        doc.text(
+            "Esportato il " + new Date().toLocaleDateString("it-IT") +
+            "  |  Documento riferito a tutte le coppie dell'allevamento",
+            14,
+            32
+        );
+
+        let y = 42;
+
+        // 6. Riepilogo statistico dell'intero allevamento.
+        const normalizza = valore =>
+            String(valore || "").trim().toLowerCase();
+
+        const uovaFeconde = uova.filter(uovo =>
+            ["fecondo", "schiuso", "non schiuso", "pullo morto nell'uovo"]
+                .includes(normalizza(uovo.esito_speratura))
+        ).length;
+
+        const uovaNonFeconde = uova.filter(uovo =>
+            normalizza(uovo.esito_speratura) === "non fecondo"
+        ).length;
+
+        const uovaSchiuse = uova.filter(uovo =>
+            normalizza(uovo.esito_speratura) === "schiuso"
+        ).length;
+
+        const uovaNonSchiuse = uova.filter(uovo =>
+            normalizza(uovo.esito_speratura) === "non schiuso"
+        ).length;
+
+        const uovaDaVerificare = uova.filter(uovo =>
+            !normalizza(uovo.esito_speratura) ||
+            normalizza(uovo.esito_speratura) === "da verificare"
+        ).length;
+
+        const uovaConMorte = uova.filter(uovo =>
+            normalizza(uovo.esito_speratura) === "pullo morto nell'uovo"
+        ).length;
+
+        const pulliSvezzati = pulli.filter(pullo => !!pullo.data_svezzamento).length;
+        const pulliTrasferiti = pulli.filter(pullo =>
+            normalizza(pullo.stato) === "trasferito"
+        ).length;
+        const coppieCoinvolte = new Set(
+            stagioni.map(stagione => stagione.coppia_id).filter(Boolean)
+        ).size;
+
+        y = dashboardPdfTitolo(doc, "1. RIEPILOGO GENERALE", y);
+        y = dashboardPdfTabella(
+            doc,
+            ["Indicatore", "Valore", "Indicatore", "Valore"],
+            [
+                ["Anno", String(anno), "Coppie con stagione registrata", String(coppieCoinvolte)],
+                ["Stagioni/coppie", String(stagioni.length), "Covate registrate", String(covate.length)],
+                ["Uova registrate", String(uova.length), "Pulli registrati", String(pulli.length)],
+                ["Uova feconde (criterio gestionale)", String(uovaFeconde), "Uova non feconde", String(uovaNonFeconde)],
+                ["Uova schiuse", String(uovaSchiuse), "Uova non schiuse", String(uovaNonSchiuse)],
+                ["Uova da verificare", String(uovaDaVerificare), "Pulli morti nell'uovo", String(uovaConMorte)],
+                ["Pulli svezzati", String(pulliSvezzati), "Pulli trasferiti", String(pulliTrasferiti)],
+                ["Pulli collegati a riproduttore in archivio", String(pulli.filter(p => !!p.riproduttore_id).length), "Riproduttori/antenati in genealogia", String(albero.size)]
+            ],
+            y
+        );
+
+        // 7. Elenco di tutte le coppie e dei riproduttori assegnati nell'anno.
+        y = dashboardPdfTitolo(doc, "2. COPPIE E RIPRODUTTORI DELLA STAGIONE", y);
+
+        const righeCoppie = stagioni.map(stagione => {
+            const coppia = mappaCoppie.get(stagione.coppia_id);
+            const covateCoppia = covate.filter(covata => covata.anno_id === stagione.id);
+            const maschio = riproduttoriPerAnelloMap.get(stagione.maschio_anello);
+            const femmina = riproduttoriPerAnelloMap.get(stagione.femmina_anello);
+
+            return [
+                dashboardPdfTesto(coppia?.codice, "Coppia"),
+                dashboardPdfTesto(stagione.maschio_anello),
+                dashboardPdfTesto(stagione.maschio_mutazione),
+                dashboardPdfTesto(maschio?.specie),
+                dashboardPdfTesto(stagione.femmina_anello),
+                dashboardPdfTesto(stagione.femmina_mutazione),
+                dashboardPdfTesto(femmina?.specie),
+                String(covateCoppia.length)
+            ];
+        });
+
+        y = dashboardPdfTabella(
+            doc,
+            ["Coppia", "Anello maschio", "Mutazione", "Specie", "Anello femmina", "Mutazione", "Specie", "Covate"],
+            righeCoppie,
+            y,
+            { styles: { fontSize: 6.5 } }
+        );
+
+        // 8. Dettaglio completo di ogni covata, uovo e pullo.
+        y = dashboardPdfTitolo(doc, "3. DETTAGLIO COMPLETO DELLE COVATE", y);
+
+        covate.sort((a, b) => {
+            const codiceA = String(a._coppia?.codice || "");
+            const codiceB = String(b._coppia?.codice || "");
+            return codiceA.localeCompare(codiceB, "it") ||
+                Number(a.numero || 0) - Number(b.numero || 0);
+        });
+
+        if (covate.length === 0) {
+            y = dashboardPdfTabella(
+                doc,
+                ["Covate"],
+                [["Nessuna covata registrata per questa stagione."]],
+                y
+            );
+        }
+
+        for (const covata of covate) {
+            if (y > 175) {
+                doc.addPage();
+                y = 18;
+            }
+
+            const codiceCoppia = dashboardPdfTesto(covata._coppia?.codice, "Coppia");
+            y = dashboardPdfTitolo(
+                doc,
+                codiceCoppia + " - Covata n. " + dashboardPdfTesto(covata.numero),
+                y
+            );
+
+            y = dashboardPdfTabella(
+                doc,
+                ["Campo", "Dato", "Campo", "Dato"],
+                [
+                    ["Gabbia", dashboardPdfTesto(covata.gabbia), "Stato", dashboardPdfTesto(covata.stato)],
+                    ["Deposizione", dashboardPdfData(covata.data_deposizione), "Inizio cova", dashboardPdfData(covata.data_inizio_cova)],
+                    ["Speratura prevista", dashboardPdfData(covata.data_speratura_prevista), "Speratura effettiva", dashboardPdfData(covata.data_speratura_effettiva)],
+                    ["Uova deposte (dato covata)", dashboardPdfTesto(covata.uova_deposte), "Uova feconde (dato covata)", dashboardPdfTesto(covata.uova_feconde)],
+                    ["Schiusa prevista", dashboardPdfData(covata.data_schiusa_prevista), "Schiusa effettiva", dashboardPdfData(covata.data_schiusa_effettiva)],
+                    ["Maschio storico", dashboardPdfTesto(covata.maschio_anello), "Mutazione maschio", dashboardPdfTesto(covata.maschio_mutazione)],
+                    ["Femmina storica", dashboardPdfTesto(covata.femmina_anello), "Mutazione femmina", dashboardPdfTesto(covata.femmina_mutazione)],
+                    ["Note", dashboardPdfTesto(covata.note), "", ""]
+                ],
+                y
+            );
+
+            y = dashboardPdfTitolo(doc, "Uova della covata", y);
+            y = dashboardPdfTabella(
+                doc,
+                ["N. uovo", "Deposizione", "Esito speratura", "Condizione", "Note"],
+                covata._uova.map(uovo => [
+                    dashboardPdfTesto(uovo.numero),
+                    dashboardPdfData(uovo.data_deposizione),
+                    dashboardPdfTesto(uovo.esito_speratura),
+                    dashboardPdfTesto(uovo.condizione),
+                    dashboardPdfTesto(uovo.note)
+                ]),
+                y,
+                { styles: { fontSize: 7 }, columnStyles: { 4: { cellWidth: 65 } } }
+            );
+
+            y = dashboardPdfTitolo(doc, "Pulli della covata", y);
+            y = dashboardPdfTabella(
+                doc,
+                ["Anello", "Sesso", "Mutazione", "Nascita", "Inanellamento", "Svezzamento", "Stato", "Uovo origine", "Riproduttore in archivio", "Note"],
+                covata._pulli.map(pullo => {
+                    const uovoOrigine = covata._uova.find(uovo => uovo.id === pullo.uovo_id);
+                    const riproduttoreCollegato = albero.get(pullo.riproduttore_id);
+
+                    return [
+                        dashboardPdfTesto(pullo.anello),
+                        dashboardPdfTesto(pullo.sesso),
+                        dashboardPdfTesto(pullo.mutazione),
+                        dashboardPdfData(pullo.data_nascita),
+                        dashboardPdfData(pullo.data_inanellamento),
+                        dashboardPdfData(pullo.data_svezzamento),
+                        dashboardPdfTesto(pullo.stato),
+                        dashboardPdfTesto(uovoOrigine?.numero),
+                        dashboardPdfTesto(
+                            riproduttoreCollegato?.anello,
+                            pullo.riproduttore_id ? "Collegamento non trovato" : "Non collegato"
+                        ),
+                        dashboardPdfTesto(pullo.note)
+                    ];
+                }),
+                y,
+                {
+                    styles: { fontSize: 6 },
+                    columnStyles: { 9: { cellWidth: 38 } }
+                }
+            );
+        }
+
+        // 9. Genealogia biologica: riproduttori della stagione, genitori storici
+        // e tutti gli antenati presenti nell'archivio.
+        y = dashboardPdfTitolo(doc, "4. GENEALOGIA BIOLOGICA", y);
+
+        const righeGenealogia = [...albero.values()]
+            .sort((a, b) =>
+                String(a.anello || "").localeCompare(String(b.anello || ""), "it")
+            )
+            .map(soggetto => {
+                const padre = albero.get(soggetto.padre_id);
+                const madre = albero.get(soggetto.madre_id);
+
+                return [
+                    dashboardPdfTesto(soggetto.anello),
+                    dashboardPdfTesto(soggetto.sesso),
+                    dashboardPdfTesto(soggetto.specie),
+                    dashboardPdfTesto(soggetto.mutazione),
+                    dashboardPdfTesto(padre?.anello, "Non registrato"),
+                    dashboardPdfTesto(madre?.anello, "Non registrata"),
+                    dashboardPdfData(soggetto.data_nascita)
+                ];
+            });
+
+        y = dashboardPdfTabella(
+            doc,
+            ["Soggetto", "Sesso", "Specie", "Mutazione", "Padre", "Madre", "Nascita"],
+            righeGenealogia,
+            y,
+            { styles: { fontSize: 6.5 } }
+        );
+
+        // 10. Le dichiarazioni manuali restano distinte dalla genealogia biologica.
+        y = dashboardPdfTitolo(doc, "5. DICHIARAZIONI DI PARENTELA", y);
+
+        const righeDichiarazioni = dichiarazioni.map(dichiarazione => [
+            dashboardPdfTesto(albero.get(dichiarazione.soggetto_a_id)?.anello),
+            dashboardPdfTesto(albero.get(dichiarazione.soggetto_b_id)?.anello),
+            dashboardPdfTesto(dichiarazione.tipo_parentela),
+            dashboardPdfTesto(dichiarazione.linea_parentela),
+            dashboardPdfTesto(albero.get(dichiarazione.genitore_id)?.anello),
+            dashboardPdfTesto(albero.get(dichiarazione.figlio_id)?.anello),
+            dashboardPdfTesto(dichiarazione.descrizione_parentela),
+            dashboardPdfTesto(dichiarazione.provenienza),
+            dashboardPdfTesto(dichiarazione.note)
+        ]);
+
+        y = dashboardPdfTabella(
+            doc,
+            ["Soggetto A", "Soggetto B", "Tipo", "Linea", "Genitore", "Figlio", "Descrizione", "Provenienza", "Note"],
+            righeDichiarazioni,
+            y,
+            { styles: { fontSize: 6 } }
+        );
+
+        // 11. Piè di pagina e numerazione su tutte le pagine.
+        const totalePagine = doc.internal.getNumberOfPages();
+
+        for (let pagina = 1; pagina <= totalePagine; pagina++) {
+            doc.setPage(pagina);
+            doc.setFont("helvetica", "normal");
+            doc.setFontSize(8);
+            doc.setTextColor(110, 110, 110);
+            doc.text(
+                "ALLEVANDO Smart Breeding  |  Stagione " + anno,
+                14,
+                doc.internal.pageSize.getHeight() - 7
+            );
+            doc.text(
+                "Pagina " + pagina + " di " + totalePagine,
+                larghezzaPagina - 14,
+                doc.internal.pageSize.getHeight() - 7,
+                { align: "right" }
+            );
+        }
+
+        const nomeFile =
+            "ALLEVANDO_Allevamento_Stagione_" + anno + "_" +
+            new Date().toISOString().slice(0, 10) + ".pdf";
+
+        doc.save(nomeFile);
+
+        exportPdfMessage.textContent =
+            "PDF completo dell'allevamento per la stagione " + anno +
+            " generato correttamente.";
+        exportPdfMessage.style.color = "#285b3d";
+
+    } catch (errore) {
+        console.error("Esportazione PDF dashboard ALLEVANDO:", errore);
+        exportPdfMessage.textContent =
+            "Esportazione PDF non completata: " + errore.message;
+        exportPdfMessage.style.color = "#b42318";
+    } finally {
+        exportPdfButton.disabled = false;
+        exportPdfButton.textContent = "Esporta PDF";
+    }
+}
+
+if (exportPdfButton) {
+    exportPdfButton.addEventListener("click", esportaDashboardPDF);
+}
+
 
 // --------------------------------------------------
 // AVVIO APPLICAZIONE

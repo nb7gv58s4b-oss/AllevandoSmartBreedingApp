@@ -174,6 +174,26 @@
 
         </section>
 
+        <!-- IMPOSTAZIONI ALLEVATORE -->
+
+        <section class="section-block" id="impostazioni-allevatore-section">
+            <div class="section-title">
+                <div>
+                    <p class="eyebrow">DATI ALLEVATORE</p>
+                    <h2>Impostazioni allevatore</h2>
+                    <p>Inserisci una sola volta il tuo RNA: verrà proposto automaticamente durante la registrazione dei nuovi nati.</p>
+                </div>
+            </div>
+            <form id="form-impostazioni-allevatore">
+                <div>
+                    <label for="rna-allevatore">RNA dell'allevatore</label>
+                    <input type="text" id="rna-allevatore" maxlength="30" autocomplete="off" placeholder="Es. ABC123">
+                </div>
+                <button type="submit" id="salva-rna-allevatore">Salva RNA</button>
+                <p id="impostazioni-allevatore-message" role="status" aria-live="polite"></p>
+            </form>
+        </section>
+
         <!-- INSERIMENTO SOGGETTI NELL'ARCHIVIO RIPRODUTTORI -->
 
         <section class="section-block" id="nuovo-riproduttore-section">
@@ -189,13 +209,16 @@
             <form id="form-nuovo-riproduttore">
 
                 <div>
-                    <label for="nuovo-anello">Numero anello</label>
-                    <input
-                        type="text"
-                        id="nuovo-anello"
-                        required
-                        placeholder="Inserisci il numero dell'anello"
-                    >
+                    <label for="nuovo-rna">RNA</label>
+                    <input type="text" id="nuovo-rna" required maxlength="30" autocomplete="off" placeholder="RNA allevatore o provenienza">
+                </div>
+                <div>
+                    <label for="nuovo-anno-anello">Anno dell'anello</label>
+                    <input type="text" id="nuovo-anno-anello" required inputmode="numeric" maxlength="4" pattern="[0-9]{4}" placeholder="Es. 2026">
+                </div>
+                <div>
+                    <label for="nuovo-numero-anello">Numero anello</label>
+                    <input type="text" id="nuovo-numero-anello" required inputmode="numeric" maxlength="12" pattern="[0-9]+" placeholder="Es. 015">
                 </div>
 
                 <div>

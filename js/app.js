@@ -2146,104 +2146,166 @@ async function esportaDashboardPDF() {
             { styles: { fontSize: 5.8, cellPadding: 1.5 } }
         );
 
-        // 8. Dettaglio completo di ogni covata, uovo e pullo.
+        // 8. Dettaglio completo: tutte le covate della stessa coppia restano raggruppate.
         y = dashboardPdfTitolo(doc, "3. DETTAGLIO COMPLETO DELLE COVATE", y);
 
-        covate.sort((a, b) => {
-            const codiceA = String(a._coppia?.codice || "");
-            const codiceB = String(b._coppia?.codice || "");
-            return codiceA.localeCompare(codiceB, "it") ||
-                Number(a.numero || 0) - Number(b.numero || 0);
+        const stagioniPerCoppia = new Map();
+        stagioni.forEach(stagione => {
+            if (!stagioniPerCoppia.has(stagione.coppia_id)) {
+                stagioniPerCoppia.set(stagione.coppia_id, stagione);
+            }
         });
 
-        if (covate.length === 0) {
-            y = dashboardPdfTabella(
-                doc,
-                ["Covate"],
-                [["Nessuna covata registrata per questa stagione."]],
-                y
-            );
+        const covatePerCoppia = new Map();
+        covate.forEach(covata => {
+            const idCoppia = covata._stagione?.coppia_id || "senza-coppia";
+            if (!covatePerCoppia.has(idCoppia)) covatePerCoppia.set(idCoppia, []);
+            covatePerCoppia.get(idCoppia).push(covata);
+        });
+
+        const coppieDaStampare = [...stagioniPerCoppia.entries()].sort((a, b) => {
+            const codiceA = String(mappaCoppie.get(a[0])?.codice || "");
+            const codiceB = String(mappaCoppie.get(b[0])?.codice || "");
+            return codiceA.localeCompare(codiceB, "it");
+        });
+
+        if (coppieDaStampare.length === 0) {
+            y = dashboardPdfTabella(doc, ["Covate"], [["Nessuna covata registrata per questa stagione."]], y);
         }
 
-        for (const covata of covate) {
-            if (y > 175) {
-                doc.addPage();
-                y = 18;
+        const testoUnaRiga = (testo, larghezzaMassima, dimensione = 7) => {
+            let risultato = String(testo || "").replace(/\s+/g, " ").trim();
+            doc.setFont("helvetica", "bold");
+            doc.setFontSize(dimensione);
+            if (doc.getTextWidth(risultato) <= larghezzaMassima) return risultato;
+            while (risultato.length > 3 && doc.getTextWidth(risultato + "…") > larghezzaMassima) {
+                risultato = risultato.slice(0, -1);
+            }
+            return risultato + "…";
+        };
+
+        for (const [idCoppia, stagione] of coppieDaStampare) {
+            // Ogni coppia inizia sempre su una pagina nuova.
+            doc.addPage();
+            y = 17;
+
+            const coppia = mappaCoppie.get(idCoppia);
+            const covateCoppia = (covatePerCoppia.get(idCoppia) || []).sort(
+                (a, b) => Number(a.numero || 0) - Number(b.numero || 0)
+            );
+            const maschio = riproduttoriPerAnelloMap.get(stagione.maschio_anello);
+            const femmina = riproduttoriPerAnelloMap.get(stagione.femmina_anello);
+            const specie = maschio?.specie || femmina?.specie || "Specie non indicata";
+            const mutazioneMaschio = stagione.maschio_mutazione || maschio?.mutazione || "";
+            const mutazioneFemmina = stagione.femmina_mutazione || femmina?.mutazione || "";
+            const mutazione = mutazioneMaschio && mutazioneFemmina && mutazioneMaschio !== mutazioneFemmina
+                ? "M: " + mutazioneMaschio + " / F: " + mutazioneFemmina
+                : (mutazioneMaschio || mutazioneFemmina || "Mutazione non indicata");
+            const anelloMaschio = dashboardPdfAnello(stagione.maschio_anello);
+            const anelloFemmina = dashboardPdfAnello(stagione.femmina_anello);
+            const gabbie = [...new Set(covateCoppia.map(c => String(c.gabbia || "").trim()).filter(Boolean))];
+            const testoGabbia = gabbie.length ? "Gabbia " + gabbie.join(", ") : "Gabbia non indicata";
+            const intestazioneCoppia = [
+                dashboardPdfTesto(coppia?.codice, "Coppia"),
+                specie,
+                mutazione,
+                "♂ " + [anelloMaschio.rna, anelloMaschio.anno, anelloMaschio.numero].filter(v => v && v !== "—").join("-"),
+                "× ♀ " + [anelloFemmina.rna, anelloFemmina.anno, anelloFemmina.numero].filter(v => v && v !== "—").join("-"),
+                testoGabbia
+            ].join(" | ");
+
+            doc.setFont("helvetica", "bold");
+            doc.setFontSize(7);
+            doc.setTextColor(40, 91, 61);
+            doc.text(testoUnaRiga(intestazioneCoppia, larghezzaPagina - 28, 7), 14, y);
+            y += 9;
+
+            if (covateCoppia.length === 0) {
+                y = dashboardPdfTabella(doc, ["Covate"], [["Nessuna covata registrata per questa coppia nella stagione selezionata."]], y);
+                continue;
             }
 
-            const codiceCoppia = dashboardPdfTesto(covata._coppia?.codice, "Coppia");
-            y = dashboardPdfTitolo(
-                doc,
-                codiceCoppia + " - Covata n. " + dashboardPdfTesto(covata.numero),
-                y
-            );
-
-            y = dashboardPdfTabella(
-                doc,
-                ["Campo", "Dato", "Campo", "Dato"],
-                [
-                    ["Gabbia", dashboardPdfTesto(covata.gabbia), "Stato", dashboardPdfTesto(covata.stato)],
-                    ["Deposizione", dashboardPdfData(covata.data_deposizione), "Inizio cova", dashboardPdfData(covata.data_inizio_cova)],
-                    ["Speratura prevista", dashboardPdfData(covata.data_speratura_prevista), "Speratura effettiva", dashboardPdfData(covata.data_speratura_effettiva)],
-                    ["Uova deposte (dato covata)", dashboardPdfTesto(covata.uova_deposte), "Uova feconde (dato covata)", dashboardPdfTesto(covata.uova_feconde)],
-                    ["Schiusa prevista", dashboardPdfData(covata.data_schiusa_prevista), "Schiusa effettiva", dashboardPdfData(covata.data_schiusa_effettiva)],
-                    ["RNA maschio storico", dashboardPdfAnello(covata.maschio_anello).rna, "Anno maschio", dashboardPdfAnello(covata.maschio_anello).anno],
-                    ["Numero anello maschio", dashboardPdfAnello(covata.maschio_anello).numero, "Mutazione maschio", dashboardPdfTesto(covata.maschio_mutazione)],
-                    ["RNA femmina storica", dashboardPdfAnello(covata.femmina_anello).rna, "Anno femmina", dashboardPdfAnello(covata.femmina_anello).anno],
-                    ["Numero anello femmina", dashboardPdfAnello(covata.femmina_anello).numero, "Mutazione femmina", dashboardPdfTesto(covata.femmina_mutazione)],
-                    ["Note", dashboardPdfTesto(covata.note), "", ""]
-                ],
-                y
-            );
-
-            y = dashboardPdfTitolo(doc, "Uova della covata", y);
-            y = dashboardPdfTabella(
-                doc,
-                ["N. uovo", "Deposizione", "Esito speratura", "Condizione", "Note"],
-                covata._uova.map(uovo => [
-                    dashboardPdfTesto(uovo.numero),
-                    dashboardPdfData(uovo.data_deposizione),
-                    dashboardPdfTesto(uovo.esito_speratura),
-                    dashboardPdfTesto(uovo.condizione),
-                    dashboardPdfTesto(uovo.note)
-                ]),
-                y,
-                { styles: { fontSize: 7 }, columnStyles: { 4: { cellWidth: 65 } } }
-            );
-
-            y = dashboardPdfTitolo(doc, "Pulli della covata", y);
-            y = dashboardPdfTabella(
-                doc,
-                ["RNA", "Anno", "N. anello", "Sesso", "Mutazione", "Nascita", "Inanellamento", "Svezzamento", "Stato", "Uovo origine", "RNA soggetto archivio", "Anno soggetto", "N. soggetto", "Note"],
-                covata._pulli.map(pullo => {
-                    const uovoOrigine = covata._uova.find(uovo => uovo.id === pullo.uovo_id);
-                    const riproduttoreCollegato = albero.get(pullo.riproduttore_id);
-                    const anelloPullo = dashboardPdfAnello(pullo.anello);
-                    const anelloArchivio = dashboardPdfAnello(riproduttoreCollegato?.anello);
-
-                    return [
-                        anelloPullo.rna,
-                        anelloPullo.anno,
-                        anelloPullo.numero,
-                        dashboardPdfTesto(pullo.sesso),
-                        dashboardPdfTesto(pullo.mutazione),
-                        dashboardPdfData(pullo.data_nascita),
-                        dashboardPdfData(pullo.data_inanellamento),
-                        dashboardPdfData(pullo.data_svezzamento),
-                        dashboardPdfTesto(pullo.stato),
-                        dashboardPdfTesto(uovoOrigine?.numero),
-                        riproduttoreCollegato ? anelloArchivio.rna : (pullo.riproduttore_id ? "Collegamento non trovato" : "Non collegato"),
-                        riproduttoreCollegato ? anelloArchivio.anno : "—",
-                        riproduttoreCollegato ? anelloArchivio.numero : "—",
-                        dashboardPdfTesto(pullo.note)
-                    ];
-                }),
-                y,
-                {
-                    styles: { fontSize: 6 },
-                    columnStyles: { 13: { cellWidth: 30 } }
+            for (const covata of covateCoppia) {
+                if (y > 178) {
+                    doc.addPage();
+                    y = 17;
                 }
-            );
+
+                y = dashboardPdfTitolo(doc, "Covata n. " + dashboardPdfTesto(covata.numero), y);
+
+                y = dashboardPdfTabella(
+                    doc,
+                    ["Campo", "Dato", "Campo", "Dato"],
+                    [
+                        ["Gabbia", dashboardPdfTesto(covata.gabbia), "Stato", dashboardPdfTesto(covata.stato)],
+                        ["Deposizione", dashboardPdfData(covata.data_deposizione), "Inizio cova", dashboardPdfData(covata.data_inizio_cova)],
+                        ["Speratura prevista", dashboardPdfData(covata.data_speratura_prevista), "Speratura effettiva", dashboardPdfData(covata.data_speratura_effettiva)],
+                        ["Uova deposte (dato covata)", dashboardPdfTesto(covata.uova_deposte), "Uova feconde (dato covata)", dashboardPdfTesto(covata.uova_feconde)],
+                        ["Schiusa prevista", dashboardPdfData(covata.data_schiusa_prevista), "Schiusa effettiva", dashboardPdfData(covata.data_schiusa_effettiva)],
+                        ["RNA maschio storico", dashboardPdfAnello(covata.maschio_anello).rna, "Anno maschio", dashboardPdfAnello(covata.maschio_anello).anno],
+                        ["Numero anello maschio", dashboardPdfAnello(covata.maschio_anello).numero, "Mutazione maschio", dashboardPdfTesto(covata.maschio_mutazione)],
+                        ["RNA femmina storica", dashboardPdfAnello(covata.femmina_anello).rna, "Anno femmina", dashboardPdfAnello(covata.femmina_anello).anno],
+                        ["Numero anello femmina", dashboardPdfAnello(covata.femmina_anello).numero, "Mutazione femmina", dashboardPdfTesto(covata.femmina_mutazione)],
+                        ["Note", dashboardPdfTesto(covata.note), "", ""]
+                    ],
+                    y
+                );
+
+                y = dashboardPdfTitolo(doc, "Uova della covata", y);
+                y = dashboardPdfTabella(
+                    doc,
+                    ["N. uovo", "Deposizione", "Esito speratura", "Condizione", "Note"],
+                    covata._uova.map(uovo => [
+                        dashboardPdfTesto(uovo.numero),
+                        dashboardPdfData(uovo.data_deposizione),
+                        dashboardPdfTesto(uovo.esito_speratura),
+                        dashboardPdfTesto(uovo.condizione),
+                        dashboardPdfTesto(uovo.note)
+                    ]),
+                    y,
+                    { styles: { fontSize: 7 }, columnStyles: { 4: { cellWidth: 65 } } }
+                );
+
+                y = dashboardPdfTitolo(doc, "Pulli della covata", y);
+                y = dashboardPdfTabella(
+                    doc,
+                    ["RNA", "Anno", "N. anello", "Sesso", "Mutazione", "Nascita", "Inanellamento", "Svezzamento", "Stato", "Uovo origine", "RNA soggetto archivio", "Anno soggetto", "N. soggetto", "Note"],
+                    covata._pulli.map(pullo => {
+                        const uovoOrigine = covata._uova.find(uovo => uovo.id === pullo.uovo_id);
+                        const riproduttoreCollegato = albero.get(pullo.riproduttore_id);
+                        const anelloPullo = dashboardPdfAnello(pullo.anello);
+                        const anelloArchivio = dashboardPdfAnello(riproduttoreCollegato?.anello);
+
+                        return [
+                            anelloPullo.rna,
+                            anelloPullo.anno,
+                            anelloPullo.numero,
+                            dashboardPdfTesto(pullo.sesso),
+                            dashboardPdfTesto(pullo.mutazione),
+                            dashboardPdfData(pullo.data_nascita),
+                            dashboardPdfData(pullo.data_inanellamento),
+                            dashboardPdfData(pullo.data_svezzamento),
+                            dashboardPdfTesto(pullo.stato),
+                            dashboardPdfTesto(uovoOrigine?.numero),
+                            riproduttoreCollegato ? anelloArchivio.rna : (pullo.riproduttore_id ? "Collegamento non trovato" : "Non collegato"),
+                            riproduttoreCollegato ? anelloArchivio.anno : "—",
+                            riproduttoreCollegato ? anelloArchivio.numero : "—",
+                            dashboardPdfTesto(pullo.note)
+                        ];
+                    }),
+                    y,
+                    {
+                        styles: { fontSize: 5.7, cellPadding: 1, overflow: "linebreak", minCellHeight: 5 },
+                        columnStyles: {
+                            0: { cellWidth: 15 }, 1: { cellWidth: 10 }, 2: { cellWidth: 13 },
+                            3: { cellWidth: 15 }, 4: { cellWidth: 22 }, 5: { cellWidth: 17 },
+                            6: { cellWidth: 19 }, 7: { cellWidth: 18 }, 8: { cellWidth: 13 },
+                            9: { cellWidth: 14 }, 10: { cellWidth: 23 }, 11: { cellWidth: 13 },
+                            12: { cellWidth: 13 }, 13: { cellWidth: 54, overflow: "ellipsize" }
+                        }
+                    }
+                );
+            }
         }
 
         // 9. Genealogia biologica: riproduttori della stagione, genitori storici

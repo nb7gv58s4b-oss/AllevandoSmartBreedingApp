@@ -705,21 +705,11 @@ input:focus, select:focus {
     table-layout: fixed;
 }
 
+/* Le larghezze del Registro generale soggetti sono gestite dal colgroup
+   generato da js/app.js: non aggiungere percentuali sulle singole celle. */
 .tabella-nati {
     table-layout: fixed;
 }
-
-.tabella-nati th:nth-child(1), .tabella-nati td:nth-child(1) { width: 8%; }
-.tabella-nati th:nth-child(2), .tabella-nati td:nth-child(2) { width: 9%; }
-.tabella-nati th:nth-child(3), .tabella-nati td:nth-child(3) { width: 8%; }
-.tabella-nati th:nth-child(4), .tabella-nati td:nth-child(4) { width: 10%; }
-.tabella-nati th:nth-child(5), .tabella-nati td:nth-child(5) { width: 9%; }
-.tabella-nati th:nth-child(6), .tabella-nati td:nth-child(6) { width: 9%; }
-.tabella-nati th:nth-child(7), .tabella-nati td:nth-child(7) { width: 9%; }
-.tabella-nati th:nth-child(8), .tabella-nati td:nth-child(8) { width: 9%; }
-.tabella-nati th:nth-child(9), .tabella-nati td:nth-child(9) { width: 7%; }
-.tabella-nati th:nth-child(10), .tabella-nati td:nth-child(10) { width: 7%; }
-.tabella-nati th:nth-child(11), .tabella-nati td:nth-child(11) { width: 15%; }
 
 /* RESPONSIVE */
 
@@ -867,4 +857,16 @@ input:focus, select:focus {
     width: 100% !important;
     min-width: 100% !important;
     max-width: 100% !important;
+}
+
+/* REGISTRO GENERALE SOGGETTI - PRIORITÀ ALLE LARGHEZZE DI app.js */
+#lista-nati .table-responsive {
+    overflow-x: auto !important;
+}
+
+#lista-nati .responsive-table.tabella-nati {
+    width: 100% !important;
+    min-width: 100% !important;
+    max-width: 100% !important;
+    table-layout: fixed !important;
 }

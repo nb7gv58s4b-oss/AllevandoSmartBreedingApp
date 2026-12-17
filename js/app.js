@@ -1,3 +1,4 @@
+
 const client = window.supabaseClient;
 
 const loginForm = document.getElementById("login-form");
@@ -1418,10 +1419,31 @@ function mostraNatiRegistro(elenco) {
             "Nascita",
             "Inanellamento",
             "Svezzamento",
+            "Note",
             "Stagione",
             "Covata"
         ]
     );
+
+    // Tabella più compatta: intestazioni su una sola riga e colonne proporzionate.
+    contenitore.style.overflowX = "auto";
+    const larghezzeColonne = [6, 8, 8, 8, 6, 9, 10, 9, 8, 9, 9, 12, 4, 4];
+    const colgroup = document.createElement("colgroup");
+    larghezzeColonne.forEach(larghezza => {
+        const colonna = document.createElement("col");
+        colonna.style.width = larghezza + "%";
+        colgroup.appendChild(colonna);
+    });
+    contenitore.querySelector("table").style.tableLayout = "fixed";
+    contenitore.querySelector("table").style.width = "100%";
+    contenitore.querySelector("table").prepend(colgroup);
+    contenitore.querySelectorAll("th, td").forEach(cella => {
+        cella.style.whiteSpace = "nowrap";
+        cella.style.padding = "7px 5px";
+        cella.style.fontSize = "12px";
+        cella.style.overflow = "hidden";
+        cella.style.textOverflow = "ellipsis";
+    });
 
     elenco.forEach(soggetto => {
         const riga = document.createElement("tr");
@@ -1451,6 +1473,7 @@ function mostraNatiRegistro(elenco) {
         creaCella(riga, formattaData(soggetto.data_nascita));
         creaCella(riga, formattaData(soggetto.data_inanellamento));
         creaCella(riga, formattaData(soggetto.data_svezzamento));
+        creaCella(riga, soggetto.note || "—");
         creaCella(riga, soggetto.anno || "—");
 
         creaCella(

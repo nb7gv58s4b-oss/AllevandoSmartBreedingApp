@@ -1427,7 +1427,7 @@ function mostraNatiRegistro(elenco) {
 
     // Tabella più compatta: intestazioni su una sola riga e colonne proporzionate.
     contenitore.style.overflowX = "auto";
-    const larghezzeColonne = [6, 8, 8, 8, 6, 9, 10, 9, 8, 9, 9, 12, 4, 4];
+    const larghezzeColonne = [6, 5, 6, 7, 5, 8, 9, 8, 7, 8, 5, 18, 4, 4];
     const colgroup = document.createElement("colgroup");
     larghezzeColonne.forEach(larghezza => {
         const colonna = document.createElement("col");

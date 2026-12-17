@@ -1,3 +1,4 @@
+
 const client = window.supabaseClient;
 
 const loginForm = document.getElementById("login-form");
@@ -1420,8 +1421,7 @@ function mostraNatiRegistro(elenco) {
             "Svezzamento",
             "Coppia",
             "Stagione",
-            "Covata",
-            "Note"
+            "Covata"
         ]
     );
 
@@ -1463,8 +1463,6 @@ function mostraNatiRegistro(elenco) {
                 ? soggetto.numero_covata
                 : "—"
         );
-
-        creaCella(riga, soggetto.note || "—");
 
         tbody.appendChild(riga);
     });

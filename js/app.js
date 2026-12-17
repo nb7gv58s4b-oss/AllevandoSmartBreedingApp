@@ -1,4 +1,3 @@
-
 const client = window.supabaseClient;
 
 const loginForm = document.getElementById("login-form");
@@ -1419,7 +1418,6 @@ function mostraNatiRegistro(elenco) {
             "Nascita",
             "Inanellamento",
             "Svezzamento",
-            "Note",
             "Stagione",
             "Covata"
         ]
@@ -1427,7 +1425,7 @@ function mostraNatiRegistro(elenco) {
 
     // Tabella più compatta: intestazioni su una sola riga e colonne proporzionate.
     contenitore.style.overflowX = "auto";
-    const larghezzeColonne = [6, 5, 6, 7, 5, 8, 9, 8, 7, 8, 5, 18, 4, 4];
+    const larghezzeColonne = [24, 5, 6, 7, 5, 8, 9, 8, 7, 8, 5, 4, 4];
     const colgroup = document.createElement("colgroup");
     larghezzeColonne.forEach(larghezza => {
         const colonna = document.createElement("col");
@@ -1473,7 +1471,6 @@ function mostraNatiRegistro(elenco) {
         creaCella(riga, formattaData(soggetto.data_nascita));
         creaCella(riga, formattaData(soggetto.data_inanellamento));
         creaCella(riga, formattaData(soggetto.data_svezzamento));
-        creaCella(riga, soggetto.note || "—");
         creaCella(riga, soggetto.anno || "—");
 
         creaCella(

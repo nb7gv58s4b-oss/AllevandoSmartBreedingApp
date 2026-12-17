@@ -1,1744 +1,218 @@
-<!DOCTYPE html>
-<html lang="it">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ALLEVANDO Smart Breeding - Gestione coppia</title>
-<link rel="stylesheet" href="./css/style.css">
-
-<style>
-body{margin:0;background:#f3f5f2;font-family:Arial,sans-serif;color:#26352c}
-.page{max-width:950px;margin:auto;padding:16px}
-.panel{background:white;border-radius:14px;padding:20px;margin:15px 0;box-shadow:0 2px 10px #0000000d}
-h1,h2,h3{color:#285b3d}
-input,select,textarea{box-sizing:border-box;width:100%;padding:12px;margin:6px 0 14px;border:1px solid #ccd5ce;border-radius:8px;font-size:16px;font-family:Arial,sans-serif}
-textarea{resize:vertical}
-label{font-weight:600;font-size:14px}
-button{background:#285b3d;color:white;border:0;border-radius:8px;padding:11px 15px;font-size:14px;font-weight:bold;cursor:pointer}
-button:disabled{opacity:.5;cursor:not-allowed}
-.secondary{background:#64756a}
-.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.muted{color:#68776d;font-size:14px}
-.error{color:#b42318}
-.success{color:#168044}
-.hidden{display:none!important}
-.seasonHeader{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-.covataCard{border:1px solid #e0e8e2;border-radius:10px;padding:15px;margin:12px 0}
-.covataCard h3{margin-top:0}
-.parentSnapshot{background:#f5f8f5;border-radius:8px;padding:10px;margin:10px 0;font-size:13px}
-.setup-intro{background:#f5f8f5;border-radius:10px;padding:14px;margin:12px 0}
-.newSeasonBox{background:#f5f8f5;border:1px solid #e0e8e2;border-radius:10px;padding:14px;margin:14px 0}
-.newSeasonBox h3{margin-top:0}
-.breeder-hint{margin-top:-8px;margin-bottom:12px;font-size:12px;color:#68776d}
-
-/* CAMBIO PASSWORD PRIMO ACCESSO */
-.passwordNotice{
-background:#f5f8f5;
-border-left:4px solid #285b3d;
-border-radius:8px;
-padding:13px;
-margin:14px 0;
-font-size:14px;
-line-height:1.5;
-}
-
-/* CONTROLLO CONSANGUINEITA */
-.consanguinityPanel{
-background:#f5f8f5;
-border:1px solid #dce7de;
-border-radius:10px;
-padding:15px;
-margin:16px 0;
-}
-.consanguinityPanel h3{margin-top:0}
-.consanguinityStatus{
-padding:11px;
-border-radius:8px;
-margin:10px 0;
-font-size:14px;
-line-height:1.5;
-}
-.consanguinityInfo{background:#eef4f0;border-left:4px solid #64756a}
-.consanguinityWarning{background:#fff7e8;border-left:4px solid #d18a16}
-.consanguinityDanger{background:#fff0f0;border-left:4px solid #c62828}
-.consanguinitySuccess{background:#edf8f0;border-left:4px solid #168044}
-.consanguinityTable{
-width:100%;
-border-collapse:collapse;
-font-size:13px;
-margin:12px 0;
-}
-.consanguinityTable th,.consanguinityTable td{
-text-align:left;
-padding:9px 7px;
-border-bottom:1px solid #dce5de;
-vertical-align:top;
-overflow-wrap:anywhere;
-}
-.consanguinityTable th{color:#285b3d}
-.consanguinityCoefficient{font-size:17px;font-weight:bold;margin:12px 0;color:#285b3d}
-
-/* SVUOTA SCHEDA */
-.dangerPanel{
-background:#fff5f5;
-border:2px solid #c62828;
-border-radius:14px;
-padding:20px;
-margin:20px 0;
-}
-.dangerPanel h2{color:#b42318;margin-top:0}
-.dangerPanel p{line-height:1.5}
-.dangerButton{background:#c62828;color:white;width:100%;padding:14px;font-size:15px}
-.dangerButton:hover{background:#a51d1d}
-.dangerSummary{background:white;border:1px solid #f0caca;border-radius:9px;padding:13px;margin:14px 0}
-.dangerSummary ul{padding-left:20px;margin-bottom:0}
-.dangerSummary li{margin:7px 0}
-.dangerInput{border:1px solid #d9a4a4;background:white}
-.dangerMessage{font-size:14px;font-weight:bold;margin-top:12px}
-.dangerNotice{background:#fff;border-left:4px solid #c62828;padding:12px;margin:12px 0;font-size:13px}
-
-/* GESTIONE GENEALOGICA */
-.genealogyPanel{border:1px solid #dce7de}
-.genealogyResults{margin-top:15px}
-.genealogyCard{
-background:#f5f8f5;
-border:1px solid #dce7de;
-border-radius:9px;
-padding:13px;
-margin:10px 0;
-overflow-wrap:anywhere;
-}
-.genealogyCard p{font-size:14px;line-height:1.5;margin:7px 0}
-.genealogyBadge{
-display:inline-block;
-padding:5px 9px;
-border-radius:20px;
-font-size:12px;
-font-weight:bold;
-background:#e8f1eb;
-color:#285b3d;
-margin:4px 0;
-}
-.genealogyAutomatic{background:#edf4fa;color:#24547a}
-.genealogyDeclared{background:#fff5e6;color:#8a5700}
-.genealogyActions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-.genealogyActions button{font-size:13px}
-.genealogyDelete{background:#b42318}
-.genealogyFormBox{background:#f5f8f5;border:1px solid #dce7de;border-radius:10px;padding:15px;margin:14px 0}
-.genealogyMessage{font-size:14px;margin-top:10px}
-.genealogyEmpty{padding:12px;background:#f5f8f5;border-radius:8px;font-size:14px;color:#68776d}
-.genealogyDivider{border:0;border-top:1px solid #e0e8e2;margin:20px 0}
-
-@media(max-width:550px){
-.grid{grid-template-columns:1fr}
-.page{padding:10px}
-.panel{padding:15px}
-.consanguinityTable{font-size:12px}
-.consanguinityTable th,.consanguinityTable td{padding:7px 4px}
-}
-</style>
-</head>
-
-<body>
-<div class="page">
-
-<header class="panel">
-<h1>ALLEVANDO Smart Breeding™</h1>
-<p class="muted">Gestione digitale della coppia</p>
-<button type="button" class="secondary" onclick="location.href='./index.html'">Torna alla dashboard</button>
-</header>
-
-<section id="login" class="panel hidden">
-<h2>Accedi al tuo allevamento</h2>
-<p class="muted">Accedi con il tuo account per aprire la scheda della coppia.</p>
-<form id="loginForm">
-<label>Email</label>
-<input id="email" type="email" required autocomplete="username">
-<label>Password</label>
-<input id="password" type="password" required autocomplete="current-password">
-<button type="submit">Accedi</button>
-</form>
-<p id="loginMessage" class="error"></p>
-</section>
-
-<section id="changePassword" class="panel hidden">
-<h2>Imposta la tua nuova password</h2>
-<p class="muted">Per proteggere il tuo account, prima di utilizzare ALLEVANDO Smart Breeding devi sostituire la password provvisoria.</p>
-<div class="passwordNotice">
-<strong>Primo accesso obbligatorio</strong>
-<p>La scheda della coppia e tutte le funzioni del gestionale resteranno bloccate fino al completamento di questa operazione.</p>
-</div>
-<form id="changePasswordForm">
-<label for="passwordAttuale">Password provvisoria</label>
-<input id="passwordAttuale" type="password" required autocomplete="current-password">
-<label for="nuovaPassword">Nuova password</label>
-<input id="nuovaPassword" type="password" required minlength="8" autocomplete="new-password">
-<label for="confermaPassword">Conferma nuova password</label>
-<input id="confermaPassword" type="password" required minlength="8" autocomplete="new-password">
-<button id="changePasswordButton" type="submit">Conferma e accedi al gestionale</button>
-<p id="changePasswordMessage" aria-live="polite"></p>
-</form>
-</section>
-
-<section id="firstSetup" class="panel hidden">
-<h2>Configura la tua prima coppia</h2>
-<p class="muted">Questa Smart Card non è ancora associata a una coppia. Inserisci i dati dei due riproduttori per creare la scheda digitale.</p>
-<div class="setup-intro">
-<strong>Attenzione:</strong>
-<p class="muted">Se un soggetto è già presente nel tuo archivio, verrà riconosciuto e riutilizzato automaticamente. Non verrà creato un duplicato. Il sistema verificherà anche il sesso e lo stato del soggetto.</p>
-</div>
-<form id="firstSetupForm">
-<h3>Maschio</h3>
-<label for="setupMaschioSpecie">Specie maschio</label>
-<input id="setupMaschioSpecie" type="text" required autocomplete="off" placeholder="Es. Diamante di Gould">
-<label for="setupMaschioRNA">RNA maschio</label>
-<input id="setupMaschioRNA" type="text" required maxlength="30" autocomplete="off" placeholder="RNA allevatore o provenienza">
-<label for="setupMaschioAnno">Anno anello maschio</label>
-<input id="setupMaschioAnno" type="text" required inputmode="numeric" maxlength="4" pattern="[0-9]{4}" placeholder="Es. 2026">
-<label for="setupMaschioNumero">Numero anello maschio</label>
-<input id="setupMaschioNumero" type="text" required inputmode="numeric" maxlength="12" pattern="[0-9]+" placeholder="Es. 015">
-<label for="setupMaschioMutazione">Mutazione maschio (facoltativa)</label>
-<input id="setupMaschioMutazione" type="text" autocomplete="off" placeholder="Inserisci la mutazione, se conosciuta">
-<hr>
-<h3>Femmina</h3>
-<label for="setupFemminaSpecie">Specie femmina</label>
-<input id="setupFemminaSpecie" type="text" required autocomplete="off" placeholder="Es. Diamante di Gould">
-<label for="setupFemminaRNA">RNA femmina</label>
-<input id="setupFemminaRNA" type="text" required maxlength="30" autocomplete="off" placeholder="RNA allevatore o provenienza">
-<label for="setupFemminaAnno">Anno anello femmina</label>
-<input id="setupFemminaAnno" type="text" required inputmode="numeric" maxlength="4" pattern="[0-9]{4}" placeholder="Es. 2026">
-<label for="setupFemminaNumero">Numero anello femmina</label>
-<input id="setupFemminaNumero" type="text" required inputmode="numeric" maxlength="12" pattern="[0-9]+" placeholder="Es. 015">
-<label for="setupFemminaMutazione">Mutazione femmina (facoltativa)</label>
-<input id="setupFemminaMutazione" type="text" autocomplete="off" placeholder="Inserisci la mutazione, se conosciuta">
-<button id="setupButton" type="submit">Crea la coppia e apri la scheda</button>
-<p id="setupMessage" aria-live="polite"></p>
-</form>
-</section>
-
-<section id="main" class="hidden">
-
-<div class="panel">
-<h2 id="pairTitle">Coppia</h2>
-<p id="pairCode" class="muted"></p>
-<p class="muted">Questa scheda NFC è associata stabilmente a questa coppia.</p>
-</div>
-
-<div class="panel">
-<div class="seasonHeader">
-<h2>Stagione riproduttiva</h2>
-<select id="seasonSelect" style="width:auto;min-width:130px"></select>
-</div>
-<p id="seasonMessage" class="muted"></p>
-<div class="newSeasonBox">
-<h3>Crea una nuova stagione</h3>
-<p class="muted">Puoi creare una nuova stagione riproduttiva indipendente. La nuova stagione sarà inizialmente vuota: dovrai assegnare i riproduttori prima di creare le covate. Le stagioni precedenti resteranno consultabili nello storico.</p>
-<form id="newSeasonForm">
-<label>Anno della nuova stagione</label>
-<input id="newSeasonYear" type="number" min="1900" max="2200" required>
-<button id="newSeasonButton" type="submit">Crea nuova stagione</button>
-<p id="newSeasonMessage"></p>
-</form>
-</div>
-</div>
-
-<div class="panel">
-<h2>Riproduttori della stagione</h2>
-<p class="muted">Qui puoi visualizzare e modificare i riproduttori associati alla stagione selezionata. Puoi mantenere i soggetti attuali oppure sostituirli. Le covate già create conserveranno sempre i genitori originali.</p>
-<form id="breedersForm">
-<h3>Maschio</h3>
-<label for="maschioSpecie">Specie maschio</label>
-<input id="maschioSpecie" type="text" required autocomplete="off" placeholder="Scrivi la specie del maschio...">
-<label>Numero anello maschio</label>
-<select id="maschio_anello" required><option value="">Caricamento soggetti disponibili...</option></select>
-<p class="breeder-hint">Sono mostrati i maschi disponibili e i pulli maschi vivi del tuo allevamento.</p>
-<label>Mutazione maschio</label>
-<input id="maschio_mutazione" type="text" autocomplete="off">
-<hr>
-<h3>Femmina</h3>
-<label for="femminaSpecie">Specie femmina</label>
-<input id="femminaSpecie" type="text" required autocomplete="off" placeholder="Scrivi la specie della femmina...">
-<label>Numero anello femmina</label>
-<select id="femmina_anello" required><option value="">Caricamento soggetti disponibili...</option></select>
-<p class="breeder-hint">Sono mostrate le femmine disponibili e le pulli femmine vive del tuo allevamento.</p>
-<label>Mutazione femmina</label>
-<input id="femmina_mutazione" type="text" autocomplete="off">
-<p class="muted small">Le specie dei due soggetti sono indipendenti: possono essere anche diverse, ad esempio per la formazione di ibridi. Selezionando un soggetto, la mutazione registrata viene compilata automaticamente. I soggetti già sincronizzati non vengono mostrati due volte.</p>
-<div id="consanguinityPanel" class="consanguinityPanel hidden">
-<h3>Controllo genealogico della coppia</h3>
-<p class="muted">Il controllo confronta gli antenati registrati dei due soggetti selezionati. Il risultato dipende dalla completezza della genealogia disponibile.</p>
-<div id="consanguinityResult" aria-live="polite"></div>
-</div>
-<button id="breedersButton" type="submit">Salva riproduttori della stagione</button>
-<p id="breedersMessage"></p>
-</form>
-<hr>
-<h3>Gabbia della coppia</h3>
-<p class="muted">Indica la gabbia in cui si trova stabilmente questa coppia. Il dato verrà riportato automaticamente in ogni nuova covata.</p>
-<form id="cageForm">
-<label>Gabbia</label>
-<input id="pairCage" type="text" autocomplete="off" placeholder="Es. Gabbia 12">
-<button id="cageButton" type="submit">Salva gabbia</button>
-<p id="cageMessage"></p>
-</form>
-</div>
-
-<!-- GESTIONE GENEALOGICA -->
-<div class="panel genealogyPanel" id="genealogyPanel">
-<h2>Genealogia e parentela</h2>
-<p class="muted">Consulta i rapporti genealogici tra i riproduttori del tuo archivio e registra eventuali parentele dichiarate o documentate.</p>
-<div class="setup-intro">
-<strong>Informazioni genealogiche</strong>
-<p class="muted">Le relazioni ricostruite dai genitori registrati sono distinte dalle dichiarazioni dell'allevatore e dalle informazioni documentali. Le dichiarazioni non modificano il calcolo della consanguineità.</p>
-</div>
-
-<h3>Consultazione della parentela</h3>
-<label for="genealogySubjectA">Primo riproduttore</label>
-<select id="genealogySubjectA"><option value="">Seleziona il primo riproduttore</option></select>
-<label for="genealogySubjectB">Secondo riproduttore</label>
-<select id="genealogySubjectB"><option value="">Seleziona il secondo riproduttore</option></select>
-<button type="button" id="genealogySearchButton">Analizza parentela</button>
-
-<div id="genealogyResults" class="genealogyResults" aria-live="polite">
-<div class="genealogyEmpty">Seleziona due riproduttori per consultare le informazioni genealogiche.</div>
-</div>
-
-<hr class="genealogyDivider">
-<h3>Registra una parentela</h3>
-<form id="genealogyForm">
-<label for="genealogyType">Tipo di parentela</label>
-<select id="genealogyType" required>
-<option value="">Seleziona la relazione</option>
-<option value="fratelli">Fratelli germani</option>
-<option value="fratellastri_materni">Fratelli unilaterali per linea materna</option>
-<option value="fratellastri_paterni">Fratelli unilaterali per linea paterna</option>
-<option value="madre_figlio">Relazione madre–figlio</option>
-<option value="madre_figlia">Relazione madre–figlia</option>
-<option value="padre_figlio">Relazione padre–figlio</option>
-<option value="padre_figlia">Relazione padre–figlia</option>
-<option value="nonno_nipote">Parentela in linea retta di secondo grado</option>
-<option value="zio_nipote">Parentela collaterale di terzo grado</option>
-<option value="cugini">Parentela collaterale di quarto grado</option>
-<option value="altra_parentela">Altra relazione di parentela</option>
-</select>
-
-<div id="genealogyDirectBox" class="hidden">
-<label for="genealogyParent">Genitore</label>
-<select id="genealogyParent"><option value="">Seleziona il genitore</option></select>
-<label for="genealogyChild">Figlio</label>
-<select id="genealogyChild"><option value="">Seleziona il figlio</option></select>
-</div>
-
-<div id="genealogyDescriptionBox" class="hidden">
-<label for="genealogyDescription">Descrizione della parentela</label>
-<input id="genealogyDescription" type="text" maxlength="250" placeholder="Descrivi il rapporto di parentela">
-</div>
-
-<label for="genealogyOrigin">Provenienza dell'informazione</label>
-<select id="genealogyOrigin" required>
-<option value="dichiarazione_allevatore">Dichiarazione dell'allevatore</option>
-<option value="documentazione_esterna">Documentazione esterna</option>
-<option value="informazione_cedente">Informazione del cedente</option>
-</select>
-
-<label for="genealogyLine">Linea di parentela</label>
-<select id="genealogyLine">
-<option value="non_determinata">Non determinata</option>
-<option value="materna">Materna</option>
-<option value="paterna">Paterna</option>
-<option value="entrambe">Entrambe</option>
-</select>
-
-<label for="genealogyNotes">Note e riferimenti documentali</label>
-<textarea id="genealogyNotes" rows="3" maxlength="2000"></textarea>
-
-<button type="submit" id="genealogySaveButton">Registra parentela</button>
-<button type="button" id="genealogyCancelButton" class="secondary hidden">Annulla modifica</button>
-<p id="genealogyMessage" class="genealogyMessage" aria-live="polite"></p>
-</form>
-
-<hr class="genealogyDivider">
-<h3>Parentele registrate</h3>
-<div id="genealogyDeclarations">
-<div class="genealogyEmpty">Seleziona due riproduttori per consultare le dichiarazioni registrate.</div>
-</div>
-</div>
-<!-- FINE GESTIONE GENEALOGICA -->
-
-<div class="panel">
-<h2>Nuova covata</h2>
-<p class="muted">La gabbia verrà acquisita automaticamente dalla scheda della coppia.</p>
-<form id="newCovataForm">
-<div class="grid">
-<div><label>Numero covata</label><input id="newNumero" type="number" min="1" required></div>
-<div><label>Data deposizione</label><input id="newData" type="date"></div>
-</div>
-<button id="newCovataButton" type="submit">Crea covata</button>
-<p id="newCovataMessage"></p>
-</form>
-</div>
-
-<div class="panel">
-<h2>Covate della stagione</h2>
-<div id="covateList" class="muted">Nessuna covata registrata.</div>
-</div>
-
-<section id="emptySheetPanel" class="dangerPanel">
-<h2>SVUOTA SCHEDA</h2>
-<p>Questa funzione elimina definitivamente la coppia e tutti i dati riproduttivi collegati a questa Smart Card.</p>
-<div class="dangerNotice"><strong>Attenzione:</strong> l'operazione non può essere annullata direttamente dall'interfaccia. Prima della cancellazione verrà creato un backup completo dei dati, conservato nell'archivio protetto di ALLEVANDO.</div>
-<div class="dangerSummary">
-<strong>Dati che verranno eliminati:</strong>
-<ul>
-<li>Stagioni riproduttive: <strong id="emptyCountSeasons">0</strong></li>
-<li>Covate: <strong id="emptyCountCovate">0</strong></li>
-<li>Uova: <strong id="emptyCountEggs">0</strong></li>
-<li>Pulli: <strong id="emptyCountChicks">0</strong></li>
-</ul>
-</div>
-<p><strong>Dati che verranno conservati:</strong></p>
-<ul>
-<li>Account dell'allevatore.</li>
-<li>Archivio generale dei riproduttori.</li>
-<li>Smart Card e codici QR, che verranno scollegati e potranno essere riutilizzati.</li>
-<li>Backup completo dell'operazione.</li>
-</ul>
-<hr>
-<form id="emptySheetForm">
-<label for="emptyPassword">Conferma la password del tuo account</label>
-<input id="emptyPassword" class="dangerInput" type="password" autocomplete="current-password" required placeholder="Inserisci la password">
-<label for="emptyConfirmation">Digita esattamente SVUOTA COPPIA</label>
-<input id="emptyConfirmation" class="dangerInput" type="text" autocomplete="off" required placeholder="SVUOTA COPPIA">
-<button id="emptySheetButton" class="dangerButton" type="submit">SVUOTA SCHEDA</button>
-<p id="emptySheetMessage" class="dangerMessage"></p>
-</form>
-</section>
-
-</section>
-
-<section id="loading" class="panel"><p>Caricamento della scheda...</p></section>
-<p id="globalMessage" class="error"></p>
-</div>
-
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="./js/config.js"></script>
-<script src="./js/supabase.js"></script>
-
-<script>
-(async function(){
-
-const client=window.supabaseClient;
-const params=new URLSearchParams(location.search);
-const codiceTag=params.get("tag");
-const $=id=>document.getElementById(id);
-
-let coppia=null;
-let stagioni=[];
-let stagioneSelezionata=null;
-let soggettiMaschi=[];
-let soggettiFemmine=[];
-let richiestaConsanguineita=0;
-let rnaAllevatore="";
-let impostazioniRnaCaricate=false;
-let dichiarazioneParentelaInModifica=null;
-let risultatiParentelaCorrenti=[];
-let richiestaAnalisiParentela=0;
-
-// --------------------------------------------------
-// FUNZIONI GENERALI
-// --------------------------------------------------
-
-function message(id,text,cls=""){
-$(id).textContent=text;
-$(id).className=cls;
-}
-function show(id){$(id).classList.remove("hidden")}
-function hide(id){$(id).classList.add("hidden")}
-function valore(v){return v===null||v===undefined?"":v}
-function dataIt(v){
-if(!v)return "Non indicata";
-const p=v.split("-");
-return p.length===3?p[2]+"/"+p[1]+"/"+p[0]:v;
-}
-function normalizza(v){return String(v||"").trim().toLowerCase()}
-function statoEscluso(stato){
-return ["venduto","venduta","venduti","vendute","deceduto","deceduta","morto","morta","morti","morte"].includes(normalizza(stato));
-}
-
-// --------------------------------------------------
-// GESTIONE GENEALOGICA
-// --------------------------------------------------
-
-function soggettiArchivio(){
-return soggettiMaschi.concat(soggettiFemmine)
-.filter(s=>s&&s.origine==="Archivio"&&s.id);
-}
-
-function descrizioneSoggetto(s){
-let testo=s.anello||"Soggetto";
-if(s.sesso)testo+=" — "+s.sesso;
-if(s.mutazione)testo+=" — "+s.mutazione;
-return testo;
-}
-
-function popolaSelettoriParentela(){
-const archivio=soggettiArchivio();
-const selectA=$("genealogySubjectA");
-const selectB=$("genealogySubjectB");
-const precedenteA=selectA.value;
-const precedenteB=selectB.value;
-
-selectA.replaceChildren(new Option("Seleziona il primo riproduttore",""));
-selectB.replaceChildren(new Option("Seleziona il secondo riproduttore",""));
-
-archivio.forEach(s=>{
-selectA.add(new Option(descrizioneSoggetto(s),s.id));
-selectB.add(new Option(descrizioneSoggetto(s),s.id));
-});
-
-if(archivio.length===0){
-selectA.add(new Option("Nessun riproduttore in archivio",""));
-selectB.add(new Option("Nessun riproduttore in archivio",""));
-}
-
-if(archivio.some(s=>s.id===precedenteA))selectA.value=precedenteA;
-if(archivio.some(s=>s.id===precedenteB))selectB.value=precedenteB;
-
-aggiornaCampiParentela();
-}
-
-function soggettiSelezionatiParentela(){
-const idA=$("genealogySubjectA").value;
-const idB=$("genealogySubjectB").value;
-const archivio=soggettiArchivio();
-return {
-a:archivio.find(s=>s.id===idA)||null,
-b:archivio.find(s=>s.id===idB)||null
-};
-}
-
-function aggiornaCampiParentela(){
-const tipo=$("genealogyType").value;
-const diretti=["madre_figlio","madre_figlia","padre_figlio","padre_figlia"].includes(tipo);
-const altra=tipo==="altra_parentela";
-
-if(diretti){
-show("genealogyDirectBox");
-const {a,b}=soggettiSelezionatiParentela();
-const parentSelect=$("genealogyParent");
-const childSelect=$("genealogyChild");
-const parentPrecedente=parentSelect.value;
-const childPrecedente=childSelect.value;
-
-parentSelect.replaceChildren(new Option("Seleziona il genitore",""));
-childSelect.replaceChildren(new Option("Seleziona il figlio",""));
-
-[[a,"A"],[b,"B"]].forEach(([s,lettera])=>{
-if(!s)return;
-const testo=lettera+" — "+descrizioneSoggetto(s);
-parentSelect.add(new Option(testo,s.id));
-childSelect.add(new Option(testo,s.id));
-});
-
-if(a&&b){
-const sessoGenitore=tipo.startsWith("madre")?"femmina":"maschio";
-const sessoFiglio=tipo.endsWith("figlio")?"maschio":"femmina";
-const genitorePredefinito=[a,b].find(s=>normalizza(s.sesso)===sessoGenitore);
-const figlioPredefinito=[a,b].find(s=>normalizza(s.sesso)===sessoFiglio);
-
-if([a.id,b.id].includes(parentPrecedente))parentSelect.value=parentPrecedente;
-else if(genitorePredefinito)parentSelect.value=genitorePredefinito.id;
-
-if([a.id,b.id].includes(childPrecedente))childSelect.value=childPrecedente;
-else if(figlioPredefinito)childSelect.value=figlioPredefinito.id;
-}
-}else{
-hide("genealogyDirectBox");
-$("genealogyParent").value="";
-$("genealogyChild").value="";
-}
-
-if(altra)show("genealogyDescriptionBox");
-else hide("genealogyDescriptionBox");
-}
-
-function creaElemento(tag,classe,testo){
-const el=document.createElement(tag);
-if(classe)el.className=classe;
-if(testo!==undefined&&testo!==null)el.textContent=String(testo);
-return el;
-}
-
-function etichettaParentela(row){
-if(row.tipo_parentela==="altra_parentela"&&row.descrizione_parentela)return row.descrizione_parentela;
-if(row.denominazione)return row.denominazione;
-if(row.descrizione_parentela)return row.descrizione_parentela;
-const etichette={
-fratelli:"Fratelli germani",
-fratellastri_materni:"Fratelli unilaterali per linea materna",
-fratellastri_paterni:"Fratelli unilaterali per linea paterna",
-madre_figlio:"Relazione madre–figlio",
-madre_figlia:"Relazione madre–figlia",
-padre_figlio:"Relazione padre–figlio",
-padre_figlia:"Relazione padre–figlia",
-nonno_nipote:"Parentela in linea retta di secondo grado",
-zio_nipote:"Parentela collaterale di terzo grado",
-cugini:"Parentela collaterale di quarto grado",
-altra_parentela:"Altra relazione di parentela"
-};
-return etichette[row.tipo_parentela]||row.tipo_parentela||"Parentela";
-}
-
-function etichettaLinea(linea){
-const labels={
-materna:"Linea materna",
-paterna:"Linea paterna",
-entrambe:"Linea materna e paterna",
-non_determinata:"Linea non determinata"
-};
-return labels[linea]||linea||"Non indicata";
-}
-
-function etichettaProvenienza(provenienza){
-const labels={
-genealogia_registrata:"Genealogia registrata",
-dichiarazione_allevatore:"Dichiarazione dell'allevatore",
-documentazione_esterna:"Documentazione esterna",
-informazione_cedente:"Informazione del cedente"
-};
-return labels[provenienza]||provenienza||"Non indicata";
-}
-
-function renderRisultatiParentela(righe){
-const area=$("genealogyResults");
-const dichiarazioni=$("genealogyDeclarations");
-area.replaceChildren();
-dichiarazioni.replaceChildren();
-
-const automatiche=righe.filter(row=>row.provenienza==="genealogia_registrata");
-const manuali=righe.filter(row=>row.provenienza!=="genealogia_registrata");
-
-if(!automatiche.length){
-area.appendChild(creaElemento("div","genealogyEmpty","Nessuna relazione genealogica ricostruita dai genitori registrati per i due soggetti, sulla base dei dati disponibili."));
-}
-
-automatiche.forEach(row=>{
-const card=creaElemento("div","genealogyCard");
-card.appendChild(creaElemento("strong","",etichettaParentela(row)));
-
-const badge=creaElemento("span","genealogyBadge genealogyAutomatic","Genealogia registrata — riconoscimento automatico");
-card.appendChild(document.createElement("br"));
-card.appendChild(badge);
-card.appendChild(creaElemento("p","muted","Linea: "+etichettaLinea(row.linea_parentela)));
-card.appendChild(creaElemento("p","muted","Provenienza: "+etichettaProvenienza(row.provenienza)));
-if(row.note)card.appendChild(creaElemento("p","","Note: "+row.note));
-area.appendChild(card);
-});
-
-if(!manuali.length){
-dichiarazioni.appendChild(creaElemento("div","genealogyEmpty","Non risultano dichiarazioni manuali o informazioni documentali registrate per questa coppia di soggetti."));
-}
-
-manuali.forEach(row=>{
-const dichiarazione=creaElemento("div","genealogyCard");
-dichiarazione.appendChild(creaElemento("strong","",etichettaParentela(row)));
-
-const badge=creaElemento("span","genealogyBadge genealogyDeclared","Parentela dichiarata / documentata");
-dichiarazione.appendChild(document.createElement("br"));
-dichiarazione.appendChild(badge);
-dichiarazione.appendChild(creaElemento("p","muted","Linea: "+etichettaLinea(row.linea_parentela)));
-dichiarazione.appendChild(creaElemento("p","muted","Provenienza: "+etichettaProvenienza(row.provenienza)));
-if(row.note)dichiarazione.appendChild(creaElemento("p","","Note: "+row.note));
-
-const actions=creaElemento("div","genealogyActions");
-const edit=creaElemento("button","","Modifica");
-edit.type="button";
-edit.addEventListener("click",()=>modificaDichiarazioneParentela(row.id));
-
-const remove=creaElemento("button","genealogyDelete","Elimina");
-remove.type="button";
-remove.addEventListener("click",()=>eliminaDichiarazioneParentela(row.id));
-
-actions.append(edit,remove);
-dichiarazione.appendChild(actions);
-dichiarazioni.appendChild(dichiarazione);
-});
-}
-
-async function analizzaParentela(){
-const idA=$("genealogySubjectA").value;
-const idB=$("genealogySubjectB").value;
-const area=$("genealogyResults");
-const dichiarazioni=$("genealogyDeclarations");
-const numeroRichiesta=++richiestaAnalisiParentela;
-
-risultatiParentelaCorrenti=[];
-
-if(!idA||!idB){
-area.replaceChildren(creaElemento("div","genealogyEmpty","Seleziona entrambi i riproduttori per consultare la parentela."));
-dichiarazioni.replaceChildren(creaElemento("div","genealogyEmpty","Seleziona due riproduttori per visualizzare le dichiarazioni registrate."));
-return;
-}
-
-if(idA===idB){
-area.replaceChildren(creaElemento("div","genealogyEmpty","Seleziona due riproduttori differenti."));
-dichiarazioni.replaceChildren(creaElemento("div","genealogyEmpty","Seleziona due riproduttori differenti."));
-return;
-}
-
-area.replaceChildren(creaElemento("div","genealogyEmpty","Analisi genealogica in corso..."));
-dichiarazioni.replaceChildren(creaElemento("div","genealogyEmpty","Caricamento delle dichiarazioni in corso..."));
-
-try{
-const {data,error}=await client.rpc("analizza_parentela_soggetti",{
-p_soggetto_a:idA,
-p_soggetto_b:idB
-});
-
-if(numeroRichiesta!==richiestaAnalisiParentela)return;
-if(idA!==$("genealogySubjectA").value||idB!==$("genealogySubjectB").value)return;
-
-if(error)throw new Error(error.message);
-
-const righe=Array.isArray(data)?data:(data?[data]:[]);
-risultatiParentelaCorrenti=righe;
-renderRisultatiParentela(righe);
-}catch(error){
-if(numeroRichiesta!==richiestaAnalisiParentela)return;
-area.replaceChildren(creaElemento("div","genealogyEmpty","Errore durante l'analisi della parentela: "+error.message));
-dichiarazioni.replaceChildren(creaElemento("div","genealogyEmpty","Impossibile caricare le dichiarazioni per questa coppia di soggetti."));
-}
-}
-
-async function modificaDichiarazioneParentela(id){
-if(!id)return;
-
-message("genealogyMessage","Caricamento della dichiarazione...");
-
-const {data,error}=await client
-.from("dichiarazioni_parentela")
-.select("*")
-.eq("id",id)
-.maybeSingle();
-
-if(error){
-message("genealogyMessage","Errore nel caricamento della dichiarazione: "+error.message,"error");
-return;
-}
-
-if(!data){
-message("genealogyMessage","Dichiarazione non trovata o non accessibile.","error");
-return;
-}
-
-const archivio=soggettiArchivio();
-if(!archivio.some(s=>s.id===data.soggetto_a_id)||!archivio.some(s=>s.id===data.soggetto_b_id)){
-message("genealogyMessage","I soggetti della dichiarazione non sono più disponibili nell'archivio.","error");
-return;
-}
-
-$("genealogySubjectA").value=data.soggetto_a_id;
-$("genealogySubjectB").value=data.soggetto_b_id;
-$("genealogyType").value=data.tipo_parentela||"";
-$("genealogyOrigin").value=data.provenienza||"dichiarazione_allevatore";
-$("genealogyLine").value=data.linea_parentela||"non_determinata";
-$("genealogyNotes").value=data.note||"";
-$("genealogyDescription").value=data.descrizione_parentela||"";
-
-aggiornaCampiParentela();
-
-if(data.genitore_id)$("genealogyParent").value=data.genitore_id;
-if(data.figlio_id)$("genealogyChild").value=data.figlio_id;
-
-dichiarazioneParentelaInModifica=id;
-$("genealogySaveButton").textContent="Aggiorna parentela";
-show("genealogyCancelButton");
-message("genealogyMessage","Modifica della dichiarazione selezionata.");
-await analizzaParentela();
-$("genealogyForm").scrollIntoView({behavior:"smooth",block:"center"});
-}
-
-async function eliminaDichiarazioneParentela(id){
-if(!id)return;
-if(!confirm("Confermi l'eliminazione definitiva di questa dichiarazione di parentela?"))return;
-
-message("genealogyMessage","Eliminazione della dichiarazione in corso...");
-
-const {data,error}=await client.rpc("elimina_dichiarazione_parentela",{p_id:id});
-
-if(error){
-message("genealogyMessage","Errore durante l'eliminazione: "+error.message,"error");
-return;
-}
-
-if(data!==true){
-message("genealogyMessage","L'eliminazione non è stata confermata dal database.","error");
-return;
-}
-
-if(dichiarazioneParentelaInModifica===id)annullaModificaParentela();
-message("genealogyMessage","Dichiarazione eliminata correttamente.","success");
-await analizzaParentela();
-}
-
-function annullaModificaParentela(){
-dichiarazioneParentelaInModifica=null;
-$("genealogyForm").reset();
-$("genealogySaveButton").textContent="Registra parentela";
-hide("genealogyCancelButton");
-aggiornaCampiParentela();
-}
-
-$("genealogyType").addEventListener("change",aggiornaCampiParentela);
-
-$("genealogySubjectA").addEventListener("change",()=>{
-aggiornaCampiParentela();
-if($("genealogySubjectA").value&&$("genealogySubjectB").value)analizzaParentela();
-});
-
-$("genealogySubjectB").addEventListener("change",()=>{
-aggiornaCampiParentela();
-if($("genealogySubjectA").value&&$("genealogySubjectB").value)analizzaParentela();
-});
-
-$("genealogySearchButton").addEventListener("click",analizzaParentela);
-$("genealogyCancelButton").addEventListener("click",()=>{
-annullaModificaParentela();
-message("genealogyMessage","Modifica annullata.");
-});
-
-$("genealogyForm").addEventListener("submit",async e=>{
-e.preventDefault();
-
-const idA=$("genealogySubjectA").value;
-const idB=$("genealogySubjectB").value;
-const tipo=$("genealogyType").value;
-const origine=$("genealogyOrigin").value;
-const linea=$("genealogyLine").value;
-const note=$("genealogyNotes").value.trim();
-const descrizione=$("genealogyDescription").value.trim();
-
-if(!idA||!idB){
-message("genealogyMessage","Seleziona prima entrambi i riproduttori.","error");
-return;
-}
-if(idA===idB){
-message("genealogyMessage","I due soggetti devono essere differenti.","error");
-return;
-}
-if(!tipo){
-message("genealogyMessage","Seleziona il tipo di parentela.","error");
-return;
-}
-if(tipo==="altra_parentela"&&!descrizione){
-message("genealogyMessage","Inserisci la descrizione della parentela.","error");
-return;
-}
-
-const diretti=["madre_figlio","madre_figlia","padre_figlio","padre_figlia"].includes(tipo);
-let genitoreId=null;
-let figlioId=null;
-
-if(diretti){
-genitoreId=$("genealogyParent").value;
-figlioId=$("genealogyChild").value;
-
-if(!genitoreId||!figlioId||genitoreId===figlioId){
-message("genealogyMessage","Per questa relazione devi selezionare un genitore e un figlio differenti.","error");
-return;
-}
-}
-
-const args={
-p_soggetto_a_id:idA,
-p_soggetto_b_id:idB,
-p_tipo_parentela:tipo,
-p_provenienza:origine,
-p_linea_parentela:linea,
-p_genitore_id:genitoreId,
-p_figlio_id:figlioId,
-p_note:note||null,
-p_descrizione_parentela:descrizione||null
-};
-
-const button=$("genealogySaveButton");
-button.disabled=true;
-button.textContent=dichiarazioneParentelaInModifica?"Aggiornamento in corso...":"Registrazione in corso...";
-
-message("genealogyMessage","Salvataggio della parentela...");
-
-try{
-let result;
-
-if(dichiarazioneParentelaInModifica){
-result=await client.rpc("modifica_dichiarazione_parentela",{
-p_id:dichiarazioneParentelaInModifica,
-...args
-});
-}else{
-result=await client.rpc("registra_dichiarazione_parentela",args);
-}
-
-if(result.error)throw new Error(result.error.message);
-
-if(dichiarazioneParentelaInModifica&&result.data!==true){
-throw new Error("Il database non ha confermato la modifica.");
-}
-
-if(!dichiarazioneParentelaInModifica&&!result.data){
-throw new Error("Il database non ha restituito l'identificativo della dichiarazione.");
-}
-
-const eraModifica=!!dichiarazioneParentelaInModifica;
-annullaModificaParentela();
-
-message("genealogyMessage",eraModifica?"Dichiarazione aggiornata correttamente.":"Parentela registrata correttamente.","success");
-await analizzaParentela();
-
-}catch(error){
-message("genealogyMessage","Errore durante il salvataggio: "+error.message,"error");
-}finally{
-button.disabled=false;
-button.textContent=dichiarazioneParentelaInModifica?"Aggiorna parentela":"Registra parentela";
-}
-});
-
-// --------------------------------------------------
-// CONTROLLO PRIMO ACCESSO E CAMBIO PASSWORD
-// --------------------------------------------------
-
-function mostraSoloCambioPassword(){
-hide("loading");
-hide("login");
-hide("firstSetup");
-hide("main");
-show("changePassword");
-message("globalMessage","");
-}
-
-async function controllaPrimoAccesso(){
-const {data,error}=await client.rpc("deve_cambiare_password");
-if(error)throw new Error("Impossibile verificare lo stato della password: "+error.message);
-if(typeof data!=="boolean")throw new Error("Risposta non valida durante la verifica dello stato della password.");
-return data;
-}
-
-async function gestisciAccesso(){
-hide("login");hide("changePassword");hide("firstSetup");hide("main");show("loading");message("globalMessage","");
-try{
-const deveCambiare=await controllaPrimoAccesso();
-hide("loading");
-if(deveCambiare){mostraSoloCambioPassword();return}
-await loadSheet();
-}catch(error){
-hide("loading");hide("login");hide("changePassword");hide("firstSetup");hide("main");
-message("globalMessage",error.message,"error");
-}
-}
-
-$("changePasswordForm").addEventListener("submit",async e=>{
-e.preventDefault();
-const passwordAttuale=$("passwordAttuale").value;
-const nuovaPassword=$("nuovaPassword").value;
-const confermaPassword=$("confermaPassword").value;
-
-if(!passwordAttuale||!nuovaPassword||!confermaPassword){message("changePasswordMessage","Compila tutti i campi.","error");return}
-if(nuovaPassword.length<8){message("changePasswordMessage","La nuova password deve contenere almeno 8 caratteri.","error");return}
-if(nuovaPassword!==confermaPassword){message("changePasswordMessage","Le due nuove password non coincidono.","error");return}
-if(passwordAttuale===nuovaPassword){message("changePasswordMessage","La nuova password deve essere diversa da quella provvisoria.","error");return}
-
-const button=$("changePasswordButton");
-button.disabled=true;
-button.textContent="Aggiornamento in corso...";
-message("changePasswordMessage","Verifica della password e aggiornamento dell'account...");
-
-try{
-const {data,error}=await client.functions.invoke("cambia-password-primo-accesso",{
-body:{passwordAttuale:passwordAttuale,nuovaPassword:nuovaPassword}
-});
-if(error)throw new Error(data?.error||error.message||"Errore durante il cambio della password.");
-if(!data||data.success!==true)throw new Error(data?.error||"Il cambio della password non è stato completato.");
-const deveCambiareAncora=await controllaPrimoAccesso();
-if(deveCambiareAncora)throw new Error("La password è stata aggiornata, ma il profilo risulta ancora bloccato. Contatta l'amministratore.");
-$("changePasswordForm").reset();
-message("changePasswordMessage","Password aggiornata correttamente. Apertura del gestionale...","success");
-await gestisciAccesso();
-}catch(error){
-message("changePasswordMessage",error.message,"error");
-}finally{
-button.disabled=false;
-button.textContent="Conferma e accedi al gestionale";
-}
-});
-
-// --------------------------------------------------
-// CONTROLLO CONSANGUINEITA
-// --------------------------------------------------
-
-function cercaSoggettoPerAnello(lista,anello){
-return lista.find(s=>normalizza(s.anello)===normalizza(anello))||null;
-}
-
-function mostraStatoConsanguineita(testo,tipo="info"){
-const area=$("consanguinityResult");
-area.replaceChildren();
-const box=document.createElement("div");
-box.className="consanguinityStatus consanguinityInfo";
-if(tipo==="warning")box.className="consanguinityStatus consanguinityWarning";
-if(tipo==="danger")box.className="consanguinityStatus consanguinityDanger";
-if(tipo==="success")box.className="consanguinityStatus consanguinitySuccess";
-box.textContent=testo;
-area.appendChild(box);
-}
-
-function aggiungiRigaConsanguineita(tabella,valori){
-const tr=document.createElement("tr");
-valori.forEach(v=>{
-const td=document.createElement("td");
-td.textContent=valore(v);
-tr.appendChild(td);
-});
-tabella.appendChild(tr);
-}
-
-async function aggiornaControlloConsanguineita(){
-const area=$("consanguinityResult");
-const numeroRichiesta=++richiestaConsanguineita;
-const maschioAnello=$("maschio_anello").value.trim();
-const femminaAnello=$("femmina_anello").value.trim();
-area.replaceChildren();
-
-if(!maschioAnello||!femminaAnello){hide("consanguinityPanel");return}
-show("consanguinityPanel");
-mostraStatoConsanguineita("Controllo genealogico in corso...");
-
-const maschio=cercaSoggettoPerAnello(soggettiMaschi,maschioAnello);
-const femmina=cercaSoggettoPerAnello(soggettiFemmine,femminaAnello);
-
-if(!maschio||!femmina){
-mostraStatoConsanguineita("Non è stato possibile identificare entrambi i soggetti nell'elenco caricato. Il controllo genealogico non è stato eseguito.","warning");
-return;
-}
-if(maschio.origine!=="Archivio"||femmina.origine!=="Archivio"){
-const soggettiDaSincronizzare=[];
-if(maschio.origine!=="Archivio")soggettiDaSincronizzare.push("maschio "+maschio.anello);
-if(femmina.origine!=="Archivio")soggettiDaSincronizzare.push("femmina "+femmina.anello);
-mostraStatoConsanguineita("Controllo genealogico non ancora disponibile: "+soggettiDaSincronizzare.join(" e ")+" non è ancora sincronizzato nell'archivio dei riproduttori. Il salvataggio della stagione resta disponibile.","warning");
-return;
-}
-if(!maschio.id||!femmina.id){mostraStatoConsanguineita("ID genealogici non disponibili. Il controllo non è stato eseguito.","warning");return}
-if(maschio.id===femmina.id){mostraStatoConsanguineita("I due campi identificano lo stesso soggetto. Seleziona due riproduttori differenti.","danger");return}
-
-const {data,error}=await client.rpc("verifica_consanguineita",{
-p_maschio_id:maschio.id,
-p_femmina_id:femmina.id,
-p_generazioni:10
-});
-
-if(numeroRichiesta!==richiestaConsanguineita)return;
-if(error){mostraStatoConsanguineita("Errore durante il controllo genealogico: "+error.message,"danger");return}
-
-const righe=Array.isArray(data)?data:(data?[data]:[]);
-if(righe.length===0){mostraStatoConsanguineita("Il database non ha restituito risultati. Non è possibile valutare la genealogia.","warning");return}
-
-const riepilogo=righe[0];
-const antenatiComuni=righe.filter(r=>r.antenato_id);
-const incompleta=riepilogo.genealogia_incompleta===true;
-const coefficiente=Number(riepilogo.coefficiente_parziale_percentuale||0);
-const risultato=document.createElement("div");
-const coeff=document.createElement("p");
-coeff.className="consanguinityCoefficient";
-coeff.textContent="Coefficiente parziale documentato: "+coefficiente.toFixed(6).replace(".",",")+"%";
-risultato.appendChild(coeff);
-
-if(antenatiComuni.length){
-const avviso=document.createElement("div");
-avviso.className="consanguinityStatus consanguinityDanger";
-avviso.textContent="ATTENZIONE: sono stati individuati antenati comuni nella genealogia registrata.";
-risultato.appendChild(avviso);
-risultato.appendChild(document.createElement("p")).textContent="Antenati comuni individuati";
-
-const tabella=document.createElement("table");
-tabella.className="consanguinityTable";
-const intestazione=document.createElement("tr");
-["Antenato","Generazioni maschio","Generazioni femmina","Contributo"].forEach(testo=>{
-const th=document.createElement("th");th.textContent=testo;intestazione.appendChild(th);
-});
-tabella.appendChild(intestazione);
-
-antenatiComuni.forEach(a=>{
-aggiungiRigaConsanguineita(tabella,[a.antenato_anello||"Non indicato",a.generazioni_dal_maschio,a.generazioni_dalla_femmina,Number(a.contributo_percentuale||0).toFixed(6).replace(".",",")+"%"]);
-const dettaglio=document.createElement("tr");
-const cella=document.createElement("td");
-cella.colSpan=4;
-cella.textContent="Maschio: "+a.percorso_maschio+" | Femmina: "+a.percorso_femmina;
-dettaglio.appendChild(cella);
-tabella.appendChild(dettaglio);
-});
-risultato.appendChild(tabella);
-}else{
-const nessuno=document.createElement("div");
-nessuno.className="consanguinityStatus consanguinityInfo";
-nessuno.textContent="Nessun antenato comune individuato nei dati genealogici registrati.";
-risultato.appendChild(nessuno);
-}
-
-if(incompleta){
-const avviso=document.createElement("div");
-avviso.className="consanguinityStatus consanguinityWarning";
-avviso.textContent="GENEALOGIA INCOMPLETA: mancano informazioni su una o più generazioni. Il coefficiente è soltanto parziale e non permette di escludere altra consanguineità.";
-risultato.appendChild(avviso);
-}else{
-const completo=document.createElement("div");
-completo.className="consanguinityStatus consanguinitySuccess";
-completo.textContent="Le generazioni esaminate risultano complete entro il limite di profondità impostato.";
-risultato.appendChild(completo);
-}
-area.replaceChildren(risultato);
-}
-
-// --------------------------------------------------
-// CARICAMENTO SOGGETTI DISPONIBILI
-// --------------------------------------------------
-
-async function caricaSoggettiDisponibili(){
-const maschioSelect=$("maschio_anello");
-const femminaSelect=$("femmina_anello");
-const maschioPrecedente=maschioSelect.value;
-const femminaPrecedente=femminaSelect.value;
-
-maschioSelect.replaceChildren();
-femminaSelect.replaceChildren();
-maschioSelect.add(new Option("Caricamento maschi...",""));
-femminaSelect.add(new Option("Caricamento femmine...",""));
-
-const {data:userData,error:userError}=await client.auth.getUser();
-if(userError||!userData?.user?.id)throw new Error("Impossibile identificare l'allevatore autenticato.");
-const userId=userData.user.id;
-
-const {data:riproduttori,error:riproduttoriError}=await client.from("riproduttori").select("id,anello,sesso,mutazione,stato").eq("user_id",userId);
-if(riproduttoriError)throw new Error("Errore nel caricamento dell'archivio riproduttori: "+riproduttoriError.message);
-
-const {data:coppieUtente,error:coppieError}=await client.from("coppie").select("id").eq("user_id",userId);
-if(coppieError)throw new Error("Errore nel caricamento delle coppie: "+coppieError.message);
-
-let pulli=[];
-const coppiaIds=(coppieUtente||[]).map(c=>c.id);
-
-if(coppiaIds.length){
-const {data:anni,error:anniError}=await client.from("anni_riproduttivi").select("id").in("coppia_id",coppiaIds);
-if(anniError)throw new Error("Errore nel caricamento delle stagioni: "+anniError.message);
-const anniIds=(anni||[]).map(a=>a.id);
-
-if(anniIds.length){
-const {data:covate,error:covateError}=await client.from("covate").select("id").in("anno_id",anniIds);
-if(covateError)throw new Error("Errore nel caricamento delle covate: "+covateError.message);
-const covataIds=(covate||[]).map(c=>c.id);
-
-if(covataIds.length){
-const {data:pulliData,error:pulliError}=await client.from("pulli").select("id,anello,sesso,mutazione,stato,riproduttore_id").in("covata_id",covataIds).is("riproduttore_id",null);
-if(pulliError)throw new Error("Errore nel caricamento dei pulli: "+pulliError.message);
-pulli=pulliData||[];
-}
-}
-}
-
-const mappa=new Map();
-
-(riproduttori||[]).forEach(r=>{
-if(!r.anello||statoEscluso(r.stato))return;
-const sesso=normalizza(r.sesso);
-if(sesso!=="maschio"&&sesso!=="femmina")return;
-mappa.set(normalizza(r.anello),{id:r.id,anello:r.anello,sesso:r.sesso,mutazione:r.mutazione||"",origine:"Archivio"});
-});
-
-(pulli||[]).forEach(p=>{
-if(!p.anello||statoEscluso(p.stato))return;
-if(normalizza(p.stato)!=="vivo")return;
-const sesso=normalizza(p.sesso);
-if(sesso!=="maschio"&&sesso!=="femmina")return;
-const chiave=normalizza(p.anello);
-if(mappa.has(chiave))return;
-mappa.set(chiave,{id:p.id,anello:p.anello,sesso:p.sesso,mutazione:p.mutazione||"",origine:"Pullo"});
-});
-
-const soggetti=Array.from(mappa.values());
-soggettiMaschi=soggetti.filter(s=>normalizza(s.sesso)==="maschio").sort((a,b)=>a.anello.localeCompare(b.anello));
-soggettiFemmine=soggetti.filter(s=>normalizza(s.sesso)==="femmina").sort((a,b)=>a.anello.localeCompare(b.anello));
-
-popolaTendina("maschio_anello",soggettiMaschi,"Seleziona un maschio disponibile",maschioPrecedente);
-popolaTendina("femmina_anello",soggettiFemmine,"Seleziona una femmina disponibile",femminaPrecedente);
-
-/* I selettori genealogici utilizzano soltanto i riproduttori dell'archivio */
-popolaSelettoriParentela();
-}
-
-function popolaTendina(id,lista,placeholder,valoreSelezionato=""){
-const select=$(id);
-const selezionato=lista.find(s=>normalizza(s.anello)===normalizza(valoreSelezionato))||null;
-select.replaceChildren();
-select.add(new Option(placeholder,""));
-lista.forEach(s=>{
-let descrizione=s.anello;
-if(s.mutazione)descrizione+=" — "+s.mutazione;
-if(s.origine==="Pullo")descrizione+=" (Pullo)";
-const option=new Option(descrizione,s.anello);
-option.dataset.mutazione=s.mutazione||"";
-select.add(option);
-});
-if(lista.length===0)select.add(new Option("Nessun soggetto disponibile",""));
-select.value=selezionato?selezionato.anello:"";
-}
-
-function aggiornaMutazioneDaSelezione(tipo){
-const select=$(tipo+"_anello");
-const mutazioneInput=$(tipo+"_mutazione");
-const option=select.options[select.selectedIndex];
-if(!option||!select.value)return;
-mutazioneInput.value=option.dataset.mutazione||"";
-}
-
-$("maschio_anello").addEventListener("change",()=>{
-aggiornaMutazioneDaSelezione("maschio");
-aggiornaControlloConsanguineita();
-});
-$("femmina_anello").addEventListener("change",()=>{
-aggiornaMutazioneDaSelezione("femmina");
-aggiornaControlloConsanguineita();
-});
-
-// --------------------------------------------------
-// RIEPILOGO SVUOTAMENTO
-// --------------------------------------------------
-
-function aggiornaRiepilogoSvuotamento(){
-const numeroStagioni=stagioni.length;
-let numeroCovate=0,numeroUova=0,numeroPulli=0;
-stagioni.forEach(s=>{
-const covate=s.covate||[];
-numeroCovate+=covate.length;
-covate.forEach(c=>{
-numeroUova+=(c.uova||[]).length;
-numeroPulli+=(c.pulli||[]).length;
-});
-});
-$("emptyCountSeasons").textContent=numeroStagioni;
-$("emptyCountCovate").textContent=numeroCovate;
-$("emptyCountEggs").textContent=numeroUova;
-$("emptyCountChicks").textContent=numeroPulli;
-}
-
-// --------------------------------------------------
-// RNA ALLEVATORE E COMPOSIZIONE NUMERO ANELLO
-// --------------------------------------------------
-
-function formattaAnelloInTreParti(anello){
-const match=String(anello||"").trim().match(/^([A-Za-z0-9]+)-(\d{4})-(\d+)$/);
-if(!match)return anello||"Non indicato";
-return "RNA: "+match[1].toUpperCase()+" · Anno: "+match[2]+" · N.: "+match[3];
-}
-
-function componiAnelloDaCampi(prefix){
-const rna=$(prefix+"RNA").value.trim().toUpperCase();
-const anno=$(prefix+"Anno").value.trim();
-const numero=$(prefix+"Numero").value.trim();
-if(!/^[A-Z0-9]+$/.test(rna))throw new Error("RNA non valido: usa soltanto lettere e numeri.");
-if(!/^\d{4}$/.test(anno))throw new Error("L'anno dell'anello deve contenere quattro cifre.");
-if(!/^\d+$/.test(numero))throw new Error("Il numero dell'anello deve contenere soltanto cifre.");
-return rna+"-"+anno+"-"+numero;
-}
-
-async function caricaRnaAllevatore(){
-if(impostazioniRnaCaricate)return rnaAllevatore;
-const {data:userData,error:userError}=await client.auth.getUser();
-if(userError||!userData?.user?.id)throw new Error("Impossibile verificare l'account per caricare l'RNA.");
-const {data,error}=await client.from("impostazioni_allevatore").select("rna").eq("user_id",userData.user.id).maybeSingle();
-if(error)throw new Error("Impossibile caricare l'RNA dell'allevatore: "+error.message);
-rnaAllevatore=String(data?.rna||"").trim().toUpperCase();
-impostazioniRnaCaricate=true;
-return rnaAllevatore;
-}
-
-async function precompilaRnaPrimaConfigurazione(){
-try{
-const rna=await caricaRnaAllevatore();
-if(rna){
-$("setupMaschioRNA").value=rna;
-$("setupFemminaRNA").value=rna;
-}
-}catch(error){
-message("setupMessage",error.message,"error");
-}
-}
-
-// --------------------------------------------------
-// PRIMA CONFIGURAZIONE NFC
-// --------------------------------------------------
-
-$("firstSetupForm").addEventListener("submit",async e=>{
-e.preventDefault();
-const maschioSpecie=$("setupMaschioSpecie").value.trim();
-const maschioMutazione=$("setupMaschioMutazione").value.trim();
-const femminaSpecie=$("setupFemminaSpecie").value.trim();
-const femminaMutazione=$("setupFemminaMutazione").value.trim();
-let maschioAnello;
-let femminaAnello;
-try{
-maschioAnello=componiAnelloDaCampi("setupMaschio");
-femminaAnello=componiAnelloDaCampi("setupFemmina");
-}catch(error){message("setupMessage",error.message,"error");return}
-
-if(!maschioSpecie||!femminaSpecie){message("setupMessage","Inserisci la specie di entrambi i riproduttori.","error");return}
-if(normalizza(maschioAnello)===normalizza(femminaAnello)){message("setupMessage","Maschio e femmina non possono avere lo stesso numero di anello.","error");return}
-if(!codiceTag){message("setupMessage","Codice Smart Card mancante.","error");return}
-
-const button=$("setupButton");
-button.disabled=true;
-button.textContent="Configurazione in corso...";
-message("setupMessage","Verifica dei riproduttori e creazione della coppia...");
-
-try{
-const {data,error}=await client.rpc("configura_coppia_da_tag",{
-p_codice:codiceTag,
-p_maschio_anello:maschioAnello,
-p_maschio_mutazione:maschioMutazione,
-p_femmina_anello:femminaAnello,
-p_femmina_mutazione:femminaMutazione,
-p_maschio_specie:maschioSpecie,
-p_femmina_specie:femminaSpecie
-});
-if(error)throw new Error(error.message);
-if(!data||data.successo!==true)throw new Error(data?.errore||"La configurazione non è stata completata.");
-message("setupMessage","Coppia creata correttamente. Apertura della scheda...","success");
-$("firstSetupForm").reset();
-await loadSheet();
-}catch(error){
-message("setupMessage","Impossibile configurare la coppia: "+error.message,"error");
-}finally{
-button.disabled=false;
-button.textContent="Crea la coppia e apri la scheda";
-}
-});
-
-// --------------------------------------------------
-// RIPRODUTTORI DELLA STAGIONE
-// --------------------------------------------------
-
-function caricaCampiRiproduttori(){
-if(!stagioneSelezionata)return;
-const maschio=valore(stagioneSelezionata.maschio_anello);
-const femmina=valore(stagioneSelezionata.femmina_anello);
-$("maschio_anello").value=maschio;
-$("femmina_anello").value=femmina;
-$("maschio_mutazione").value=valore(stagioneSelezionata.maschio_mutazione);
-$("femmina_mutazione").value=valore(stagioneSelezionata.femmina_mutazione);
-$("maschioSpecie").value="";
-$("femminaSpecie").value="";
-if($("maschio_anello").value)aggiornaMutazioneDaSelezione("maschio");
-if($("femmina_anello").value)aggiornaMutazioneDaSelezione("femmina");
-aggiornaControlloConsanguineita();
-}
-
-function renderSeason(){
-stagioneSelezionata=stagioni.find(s=>s.id===$("seasonSelect").value)||null;
-if(!stagioneSelezionata)return;
-$("seasonMessage").textContent="Stagione riproduttiva "+stagioneSelezionata.anno;
-caricaCampiRiproduttori();
-message("breedersMessage","");
-message("newCovataMessage","");
-renderCovate();
-}
-
-// --------------------------------------------------
-// CREAZIONE NUOVA STAGIONE
-// --------------------------------------------------
-
-$("newSeasonForm").addEventListener("submit",async e=>{
-e.preventDefault();
-if(!coppia){message("newSeasonMessage","La coppia non è stata caricata.","error");return}
-const anno=Number($("newSeasonYear").value);
-if(!Number.isInteger(anno)||anno<1900||anno>2200){message("newSeasonMessage","Inserisci un anno valido compreso tra 1900 e 2200.","error");return}
-const stagioneEsistente=stagioni.find(s=>Number(s.anno)===anno);
-if(stagioneEsistente){
-$("seasonSelect").value=stagioneEsistente.id;
-renderSeason();
-message("newSeasonMessage","La stagione "+anno+" esiste già. È stata selezionata quella esistente.","error");
-return;
-}
-const button=$("newSeasonButton");
-button.disabled=true;
-button.textContent="Creazione in corso...";
-message("newSeasonMessage","Creazione della nuova stagione vuota...");
-try{
-const {data,error}=await client.rpc("crea_anno_riproduttivo",{p_coppia_id:coppia.id,p_anno:anno});
-if(error)throw new Error(error.message);
-if(!data)throw new Error("Supabase non ha restituito l'identificativo della stagione.");
-$("newSeasonForm").reset();
-await loadSheet(data);
-const stagioneCreata=stagioni.find(s=>s.id===data);
-if(stagioneCreata){
-$("seasonSelect").value=data;
-renderSeason();
-message("newSeasonMessage","Stagione "+anno+" creata e selezionata correttamente. Ora assegna i riproduttori prima di creare nuove covate.","success");
-}else{
-message("newSeasonMessage","La nuova stagione non compare ancora nell'elenco. Ricarica la scheda e verifica.","error");
-}
-}catch(error){
-message("newSeasonMessage","Errore durante la creazione della stagione: "+error.message,"error");
-}finally{
-button.disabled=false;
-button.textContent="Crea nuova stagione";
-}
-});
-
-// --------------------------------------------------
-// SALVATAGGIO RIPRODUTTORI
-// --------------------------------------------------
-
-$("breedersForm").addEventListener("submit",async e=>{
-e.preventDefault();
-if(!stagioneSelezionata)return;
-const maschio=$("maschio_anello").value.trim();
-const maschioMutazione=$("maschio_mutazione").value.trim();
-const maschioSpecie=$("maschioSpecie").value.trim();
-const femmina=$("femmina_anello").value.trim();
-const femminaMutazione=$("femmina_mutazione").value.trim();
-const femminaSpecie=$("femminaSpecie").value.trim();
-
-if(!maschio||!femmina){message("breedersMessage","Seleziona sia il maschio sia la femmina dalle rispettive tendine.","error");return}
-if(!maschioSpecie||!femminaSpecie){message("breedersMessage","Inserisci la specie del maschio e quella della femmina.","error");return}
-if(normalizza(maschio)===normalizza(femmina)){message("breedersMessage","Maschio e femmina non possono avere lo stesso numero di anello.","error");return}
-
-const button=$("breedersButton");
-button.disabled=true;
-button.textContent="Salvataggio in corso...";
-message("breedersMessage","Verifica dei riproduttori e aggiornamento della stagione...");
-const stagioneId=stagioneSelezionata.id;
-
-try{
-const {data,error}=await client.rpc("aggiorna_riproduttori_stagione",{
-p_anno_id:stagioneId,
-p_maschio_anello:maschio,
-p_maschio_mutazione:maschioMutazione,
-p_femmina_anello:femmina,
-p_femmina_mutazione:femminaMutazione,
-p_maschio_specie:maschioSpecie,
-p_femmina_specie:femminaSpecie
-});
-if(error)throw new Error(error.message);
-if(!data||data.successo!==true)throw new Error(data?.errore||"Impossibile salvare i riproduttori.");
-message("breedersMessage","Riproduttori e specie aggiornati correttamente. Aggiornamento della scheda...","success");
-await loadSheet(stagioneId);
-}catch(error){
-message("breedersMessage","Errore: "+error.message,"error");
-}finally{
-button.disabled=false;
-button.textContent="Salva riproduttori della stagione";
-}
-});
-
-// --------------------------------------------------
-// SALVATAGGIO GABBIA
-// --------------------------------------------------
-
-$("cageForm").addEventListener("submit",async e=>{
-e.preventDefault();
-if(!coppia)return;
-const gabbia=$("pairCage").value.trim();
-const button=$("cageButton");
-button.disabled=true;
-button.textContent="Salvataggio in corso...";
-message("cageMessage","Salvataggio della gabbia...");
-try{
-const {data,error}=await client.from("coppie").update({gabbia:gabbia||null}).eq("id",coppia.id).select("id,gabbia").maybeSingle();
-if(error)throw new Error(error.message);
-if(!data)throw new Error("Non è stato possibile aggiornare la gabbia. Verifica i permessi della tabella coppie.");
-coppia.gabbia=data.gabbia||"";
-$("pairCage").value=valore(coppia.gabbia);
-message("cageMessage","Gabbia salvata correttamente. Le prossime covate useranno questa gabbia.","success");
-}catch(error){
-message("cageMessage","Errore nel salvataggio della gabbia: "+error.message,"error");
-}finally{
-button.disabled=false;
-button.textContent="Salva gabbia";
-}
-});
-
-// --------------------------------------------------
-// COVATE
-// --------------------------------------------------
-
-function renderCovate(){
-const area=$("covateList");
-area.replaceChildren();
-if(!stagioneSelezionata||!stagioneSelezionata.covate||!stagioneSelezionata.covate.length){
-area.textContent="Nessuna covata registrata per questa stagione.";
-return;
-}
-stagioneSelezionata.covate.forEach(c=>{
-const card=document.createElement("div");
-card.className="covataCard";
-const title=document.createElement("h3");
-title.textContent="Covata n. "+c.numero;
-card.appendChild(title);
-const info=document.createElement("p");
-info.className="muted";
-info.textContent="Gabbia: "+(c.gabbia||"Non indicata")+" · Deposizione: "+dataIt(c.data_deposizione)+" · Stato: "+(c.stato||"Da definire");
-card.appendChild(info);
-const parents=document.createElement("div");
-parents.className="parentSnapshot";
-const male=document.createElement("p");
-male.textContent="Maschio: "+formattaAnelloInTreParti(c.maschio_anello)+" · Mutazione: "+(c.maschio_mutazione||"Non indicata");
-const female=document.createElement("p");
-female.textContent="Femmina: "+formattaAnelloInTreParti(c.femmina_anello)+" · Mutazione: "+(c.femmina_mutazione||"Non indicata");
-parents.append(male,female);
-card.appendChild(parents);
-const eggs=document.createElement("p");
-eggs.textContent="Uova: "+(c.uova?.length||0);
-card.appendChild(eggs);
-const chicks=document.createElement("p");
-chicks.textContent="Pulli: "+(c.pulli?.length||0);
-card.appendChild(chicks);
-const button=document.createElement("button");
-button.type="button";
-button.textContent="Apri covata";
-button.addEventListener("click",()=>{
-location.href="./covata.html?tag="+encodeURIComponent(codiceTag)+"&covata="+encodeURIComponent(c.id);
-});
-card.appendChild(button);
-area.appendChild(card);
-});
-}
-
-// --------------------------------------------------
-// SVUOTA SCHEDA
-// --------------------------------------------------
-
-$("emptySheetForm").addEventListener("submit",async e=>{
-e.preventDefault();
-if(!coppia||!codiceTag){message("emptySheetMessage","Impossibile identificare la coppia o la Smart Card.","error");return}
-const password=$("emptyPassword").value;
-const conferma=$("emptyConfirmation").value;
-if(!password){message("emptySheetMessage","Inserisci la password del tuo account.","error");return}
-if(conferma!=="SVUOTA COPPIA"){message("emptySheetMessage","La frase di conferma non è corretta. Digita esattamente SVUOTA COPPIA.","error");return}
-
-const button=$("emptySheetButton");
-button.disabled=true;
-button.textContent="Verifica e svuotamento in corso...";
-message("emptySheetMessage","Verifica della password...");
-
-try{
-const {data:userData,error:userError}=await client.auth.getUser();
-if(userError||!userData?.user?.email)throw new Error("Impossibile verificare l'account autenticato. Effettua nuovamente l'accesso.");
-const {data:authData,error:reauthError}=await client.auth.signInWithPassword({email:userData.user.email,password:password});
-if(reauthError)throw new Error("Password non corretta. Svuotamento annullato.");
-if(!authData?.session?.access_token)throw new Error("Supabase non ha restituito una nuova sessione autenticata.");
-const {data:sessionData,error:sessionError}=await client.auth.getSession();
-if(sessionError||!sessionData?.session?.access_token)throw new Error("Impossibile recuperare la sessione aggiornata.");
-const token=sessionData.session.access_token;
-const payload=JSON.parse(atob(token.split(".")[1].replace(/-/g,"+").replace(/_/g,"/")));
-const autenticazionePassword=(payload.amr||[]).find(metodo=>metodo.method==="password");
-if(!autenticazionePassword||!autenticazionePassword.timestamp)throw new Error("Supabase non conferma una recente autenticazione tramite password.");
-const secondiTrascorsi=Math.floor(Date.now()/1000)-Number(autenticazionePassword.timestamp);
-if(secondiTrascorsi<0||secondiTrascorsi>300)throw new Error("La riconferma della password non risulta recente. Ripeti l'operazione.");
-message("emptySheetMessage","Password verificata. Creazione del backup e svuotamento della scheda...");
-const {data,error}=await client.rpc("svuota_scheda_da_tag",{p_codice:codiceTag});
-if(error)throw new Error(error.message);
-if(!data||data.successo!==true)throw new Error(data?.messaggio||data?.errore||"Svuotamento non completato.");
-$("emptyPassword").value="";
-$("emptyConfirmation").value="";
-message("globalMessage","Scheda svuotata correttamente. Backup creato. La Smart Card è pronta per una nuova configurazione.","success");
-coppia=null;
-stagioni=[];
-stagioneSelezionata=null;
-hide("main");
-await loadSheet();
-}catch(error){
-message("emptySheetMessage","Operazione non completata: "+error.message,"error");
-$("emptyPassword").value="";
-}finally{
-button.disabled=false;
-button.textContent="SVUOTA SCHEDA";
-}
-});
-
-// --------------------------------------------------
-// CARICAMENTO SCHEDA
-// --------------------------------------------------
-
-async function loadSheet(seasonIdDaRipristinare=null){
-hide("loading");hide("main");hide("firstSetup");hide("login");hide("changePassword");
-show("loading");
-message("globalMessage","");
-
-const {data,error}=await client.rpc("apri_coppia_da_tag",{p_codice:codiceTag});
-hide("loading");
-
-if(error){
-hide("main");hide("firstSetup");
-message("globalMessage",error.message,"error");
-return;
-}
-
-if(data&&data.successo===true&&data.stato==="da_configurare"){
-hide("main");show("firstSetup");message("globalMessage","");
-await precompilaRnaPrimaConfigurazione();
-return;
-}
-
-if(!data||!data.successo||!data.coppia){
-hide("main");hide("firstSetup");
-message("globalMessage",data?.errore||"Scheda non trovata o non autorizzata.","error");
-return;
-}
-
-hide("firstSetup");
-show("main");
-coppia=data.coppia;
-stagioni=data.stagioni||[];
-aggiornaRiepilogoSvuotamento();
-
-$("emptySheetForm").reset();
-message("emptySheetMessage","");
-
-try{
-await caricaSoggettiDisponibili();
-}catch(error){
-message("globalMessage","Attenzione: impossibile caricare l'elenco dei soggetti disponibili. "+error.message,"error");
-}
-
-const {data:gabbiaData,error:gabbiaError}=await client.from("coppie").select("gabbia").eq("id",coppia.id).maybeSingle();
-if(gabbiaError){
-message("globalMessage","Attenzione: impossibile leggere la gabbia della coppia. "+gabbiaError.message,"error");
-coppia.gabbia="";
-}else{
-coppia.gabbia=gabbiaData?.gabbia||"";
-}
-
-$("pairCage").value=valore(coppia.gabbia);
-message("cageMessage","");
-$("pairTitle").textContent="Coppia "+(coppia.codice||"");
-$("pairCode").textContent="Codice identificativo: "+coppia.id;
-$("seasonSelect").replaceChildren();
-
-if(stagioni.length===0){
-$("seasonMessage").textContent="Non ci sono ancora stagioni registrate.";
-hide("breedersForm");
-$("covateList").textContent="Non ci sono ancora stagioni registrate.";
-hide("consanguinityPanel");
-/* La sezione genealogica rimane disponibile anche senza stagioni */
-return;
-}
-
-show("breedersForm");
-stagioni.forEach(s=>{
-const option=document.createElement("option");
-option.value=s.id;
-option.textContent=s.anno;
-$("seasonSelect").appendChild(option);
-});
-
-const stagioneDaAprire=seasonIdDaRipristinare&&stagioni.some(s=>s.id===seasonIdDaRipristinare)?seasonIdDaRipristinare:stagioni[0].id;
-$("seasonSelect").value=stagioneDaAprire;
-renderSeason();
-}
-
-// --------------------------------------------------
-// NUOVA COVATA
-// --------------------------------------------------
-
-$("newCovataForm").addEventListener("submit",async e=>{
-e.preventDefault();
-if(!stagioneSelezionata){message("newCovataMessage","Seleziona una stagione.","error");return}
-const numero=Number($("newNumero").value);
-const dataDeposizione=$("newData").value;
-const gabbiaCoppia=valore(coppia?.gabbia).trim();
-
-if(!Number.isInteger(numero)||numero<1){message("newCovataMessage","Inserisci un numero covata valido.","error");return}
-if(!stagioneSelezionata.maschio_anello||!stagioneSelezionata.femmina_anello){message("newCovataMessage","Prima di creare una covata devi assegnare sia il maschio sia la femmina alla stagione.","error");return}
-if(stagioneSelezionata.covate?.some(c=>Number(c.numero)===numero)){message("newCovataMessage","Questo numero di covata esiste già nella stagione.","error");return}
-if(dataDeposizione&&Number(dataDeposizione.slice(0,4))!==Number(stagioneSelezionata.anno)){message("newCovataMessage","La data di deposizione deve appartenere all'anno selezionato.","error");return}
-
-const button=$("newCovataButton");
-button.disabled=true;
-button.textContent="Creazione in corso...";
-message("newCovataMessage","Creazione della covata e salvataggio dei genitori e della gabbia...");
-const stagioneId=stagioneSelezionata.id;
-
-try{
-const {data:result,error}=await client.rpc("crea_covata_per_coppia",{
-p_coppia_id:coppia.id,
-p_anno_id:stagioneId,
-p_numero:numero,
-p_gabbia:gabbiaCoppia||null,
-p_data_deposizione:dataDeposizione||null
-});
-if(error)throw new Error(error.message);
-if(!result||result.successo!==true)throw new Error(result?.errore||"Impossibile creare la covata.");
-$("newCovataForm").reset();
-message("newCovataMessage","Covata creata correttamente. Genitori storici e gabbia salvati.","success");
-await loadSheet(stagioneId);
-}catch(error){
-message("newCovataMessage","Errore: "+error.message,"error");
-}finally{
-button.disabled=false;
-button.textContent="Crea covata";
-}
-});
-
-// --------------------------------------------------
-// CAMBIO STAGIONE
-// --------------------------------------------------
-
-$("seasonSelect").addEventListener("change",renderSeason);
-
-// --------------------------------------------------
-// LOGIN
-// --------------------------------------------------
-
-$("loginForm").addEventListener("submit",async e=>{
-e.preventDefault();
-message("loginMessage","Accesso in corso...");
-const {error}=await client.auth.signInWithPassword({
-email:$("email").value.trim(),
-password:$("password").value
-});
-if(error){message("loginMessage",error.message,"error");return}
-await gestisciAccesso();
-});
-
-// --------------------------------------------------
-// AVVIO
-// --------------------------------------------------
-
-if(!client){
-hide("loading");
-message("globalMessage","Connessione Supabase non inizializzata.","error");
-return;
-}
-
-if(!codiceTag){
-hide("loading");
-message("globalMessage","Codice NFC mancante nel collegamento.","error");
-return;
-}
-
-const {data:sessionData,error:sessionError}=await client.auth.getSession();
-hide("loading");
-
-if(sessionError){
-message("globalMessage",sessionError.message,"error");
-return;
-}
-
-if(!sessionData.session){
-show("login");
-}else{
-await gestisciAccesso();
-}
-
-})();
-</script>
-
-</body>
-</html>
+import streamlit as st
+import pandas as pd
+import datetime
+import plotly.express as px
+import os
+import io
+
+# 1. Configurazione della pagina
+st.set_page_config(page_title="Acquario Pro Monitor", page_icon="🐠", layout="wide")
+st.title("🐠 Monitoraggio Acquario Avanzato")
+
+# Nome dei file di salvataggio locali (cache server)
+DB_FILE = "acquario_dolce_dati.csv"
+BIO_FILE = "acquario_biodiversita.csv"
+
+# Colonne precise per evitare crash
+COLONNE_VALORI = ["Data", "Temperatura", "pH", "KH", "GH", "Cl", "NO2", "NO3", "Note"]
+COLONNE_BIO = ["Tipologia", "Nome", "Quantità", "Data Inserimento"]
+
+# 2. Creazione automatica e sicura dei file se non esistono
+if not os.path.exists(DB_FILE):
+    pd.DataFrame(columns=COLONNE_VALORI).to_csv(DB_FILE, index=False)
+
+if not os.path.exists(BIO_FILE):
+    pd.DataFrame(columns=COLONNE_BIO).to_csv(BIO_FILE, index=False)
+
+# 3. Funzioni per caricare i dati senza errori
+def carica_parametri():
+    try:
+        df = pd.read_csv(DB_FILE)
+        if len(df) > 0:
+            df["Data"] = pd.to_datetime(df["Data"])
+            return df.sort_values(by="Data").reset_index(drop=True)
+    except:
+        pass
+    return pd.DataFrame(columns=COLONNE_VALORI)
+
+def carica_biodiversita():
+    try:
+        df = pd.read_csv(BIO_FILE)
+        if len(df) > 0:
+            return df.reset_index(drop=True)
+    except:
+        pass
+    return pd.DataFrame(columns=COLONNE_BIO)
+
+df_acquario = carica_parametri()
+df_bio = carica_biodiversita()
+
+# ==================== BARRA LATERALE PER LA SICUREZZA DEI DATI ====================
+st.sidebar.markdown("---")
+st.sidebar.header("💾 Salva / Ripristina Database")
+st.sidebar.write("Usa questa sezione se il server si resetta per non perdere i dati.")
+
+# Esportazione Parametri
+if not df_acquario.empty:
+    csv_parametri = df_acquario.to_csv(index=False).encode('utf-8')
+    st.sidebar.download_button(
+        label="📥 Scarica Backup Parametri",
+        data=csv_parametri,
+        file_name="backup_parametri_acquario.csv",
+        mime="text/csv",
+    )
+
+# Esportazione Biodiversità
+if not df_bio.empty:
+    csv_bio = df_bio.to_csv(index=False).encode('utf-8')
+    st.sidebar.download_button(
+        label="📥 Scarica Backup Abitanti",
+        data=csv_bio,
+        file_name="backup_abitanti_acquario.csv",
+        mime="text/csv",
+    )
+
+st.sidebar.markdown("---")
+st.sidebar.write("🔄 **Ripristina file salvato:**")
+file_parametri_caricato = st.sidebar.file_uploader("Carica file parametri (.csv)", type=["csv"], key="restore_param")
+if file_parametri_caricato is not None:
+    try:
+        df_caricato = pd.read_csv(file_parametri_caricato)
+        df_caricato.to_csv(DB_FILE, index=False)
+        st.sidebar.success("Parametri caricati nel database!")
+        st.rerun()
+    except:
+        st.sidebar.error("Errore nel caricamento del file.")
+
+file_bio_caricato = st.sidebar.file_uploader("Carica file abitanti (.csv)", type=["csv"], key="restore_bio")
+if file_bio_caricato is not None:
+    try:
+        df_bio_caricato = pd.read_csv(file_bio_caricato)
+        df_bio_caricato.to_csv(BIO_FILE, index=False)
+        st.sidebar.success("Abitanti caricati nel database!")
+        st.rerun()
+    except:
+        st.sidebar.error("Errore nel caricamento del file.")
+
+
+# 4. Creazione dei Tab dell'interfaccia
+tab_cruscotto, tab_abitanti, tab_galleria = st.tabs(["📊 Parametri & Storico", "🌿 Pesci e Piante", "📸 Galleria Foto"])
+
+# ==================== TAB 1: PARAMETRI & STORICO ====================
+with tab_cruscotto:
+    # Modulo di inserimento dati a sinistra nella barra laterale
+    st.sidebar.header("📝 Inserisci i test manuali")
+    with st.sidebar.form(key="registro_valori"):
+        data_ins = st.date_input("Data del Test", datetime.date.today())
+        temp_ins = st.number_input("Temperatura (°C)", min_value=15.0, max_value=35.0, value=24.5, step=0.5)
+        ph_ins = st.number_input("Valore pH", min_value=5.5, max_value=8.5, value=7.0, step=0.1)
+        kh_ins = st.number_input("Carbonati KH (°dKH)", min_value=0.0, max_value=30.0, value=6.0, step=1.0)
+        gh_ins = st.number_input("Durezza Totale GH (°dGH)", min_value=0.0, max_value=40.0, value=10.0, step=1.0)
+        cl_ins = st.number_input("Cloro Cl2 (mg/l)", min_value=0.0, max_value=3.0, value=0.0, step=0.1)
+        no2_ins = st.number_input("Nitriti NO2 (mg/l)", min_value=0.0, max_value=2.0, value=0.0, step=0.05)
+        no3_ins = st.number_input("Nitrati NO3 (mg/l)", min_value=0.0, max_value=100.0, value=10.0, step=5.0)
+        note_ins = st.text_input("Interventi (es. Cambio d'acqua)", "")
+        submit = st.form_submit_button("Registra nel Database")
+
+    if submit:
+        df_nuovo = pd.DataFrame([[data_ins, temp_ins, ph_ins, kh_ins, gh_ins, cl_ins, no2_ins, no3_ins, note_ins]], columns=COLONNE_VALORI)
+        df_aggiornato = pd.concat([pd.read_csv(DB_FILE), df_nuovo], ignore_index=True)
+        df_aggiornato.to_csv(DB_FILE, index=False)
+        st.success("Test salvato correttamente!")
+        st.rerun()
+
+    # Mostra i dati solo se la tabella contiene registrazioni
+    if not df_acquario.empty:
+        ultimo = df_acquario.iloc[-1]
+        st.subheader("📌 Ultimo controllo effettuato")
+        
+        c1, c2, c3, c4 = st.columns(4)
+        c5, c6, c7, c8 = st.columns(4)
+        
+        c1.metric("Temperatura", f"{ultimo['Temperatura']} °C")
+        c2.metric("pH", f"{ultimo['pH']}")
+        c3.metric("KH (Carbonati)", f"{ultimo['KH']} °dKH")
+        c4.metric("GH (Durezza)", f"{ultimo['GH']} °dGH")
+        c5.metric("Cloro (Cl2)", f"{ultimo['Cl']} mg/l")
+        c6.metric("Nitriti (NO2)", f"{ultimo['NO2']} mg/l")
+        c7.metric("Nitrati (NO3)", f"{ultimo['NO3']} mg/l")
+
+        st.markdown("---")
+        st.subheader("📈 Storico dei parametri")
+        parametro_scelto = st.selectbox("Scegli cosa visualizzare sul grafico:", ["Temperatura", "pH", "KH", "GH", "Cl", "NO2", "NO3"])
+        fig = px.line(df_acquario, x="Data", y=parametro_scelto, markers=True, title=f"Andamento nel tempo: {parametro_scelto}")
+        st.plotly_chart(fig, use_container_width=True)
+
+        st.markdown("---")
+        st.subheader("📋 Registro storico dei test")
+        df_visivo = df_acquario.copy()
+        df_visivo["Data"] = df_visivo["Data"].dt.strftime('%Y-%m-%d')
+        st.dataframe(df_visivo, use_container_width=True)
+        
+        st.write("### 🗑️ Elimina una misurazione specifica")
+        col_del_id, col_del_btn = st.columns(2)
+        with col_del_id:
+            riga_da_eliminare = st.number_input("Inserisci l'ID della riga da eliminare (numero a sinistra):", min_value=0, max_value=len(df_acquario)-1, step=1)
+        with col_del_btn:
+            st.write(" ")
+            st.write(" ")
+            if st.button("🗑️ Elimina Test Selezionato", type="primary"):
+                df_mod = pd.read_csv(DB_FILE).drop(index=riga_da_eliminare).reset_index(drop=True)
+                df_mod.to_csv(DB_FILE, index=False)
+                st.success("Test eliminato!")
+                st.rerun()
+    else:
+        st.info("Benvenuto! Il database è vuoto o il server è stato riavviato. Se hai un file di backup, caricalo dalla barra laterale a sinistra, oppure inserisci un nuovo test manuale.")
+
+    st.markdown("---")
+    if st.button("🚨 Svuota/Reset completo database parametri"):
+        pd.DataFrame(columns=COLONNE_VALORI).to_csv(DB_FILE, index=False)
+        st.rerun()
+
+# ==================== TAB 2: PESCI E PIANTE ====================
+with tab_abitanti:
+    st.subheader("🌿 Censimento della Biodiversità")
+    col_form, col_lista = st.columns(2)
+    
+    with col_form:
+        st.write("### ➕ Aggiungi Ospite")
+        with st.form(key="registro_bio"):
+            tipo_ins = st.selectbox("Tipologia", ["Pesce", "Pianta", "Invertebrato"])
+            nome_ins = st.text_input("Nome Specie (es. Neon, Anubias)", "")
+            qta_ins = st.number_input("Quantità", min_value=1, value=1, step=1)
+            data_bio_ins = st.date_input("Data di inserimento", datetime.date.today())
+            submit_bio = st.form_submit_button("Aggiungi all'Acquario")
+            
+        if submit_bio and nome_ins:
+            df_nuovo_bio = pd.DataFrame([[tipo_ins, nome_ins, qta_ins, data_bio_ins]], columns=COLONNE_BIO)
+            df_agg_bio = pd.concat([pd.read_csv(BIO_FILE), df_nuovo_bio], ignore_index=True)
+            df_agg_bio.to_csv(BIO_FILE, index=False)
+            st.success(f"{nome_ins} aggiunto!")
+            st.rerun()
+
+    with col_lista:
+        st.write("### 📋 Abitanti censiti attualmente")
+        if not df_bio.empty:
+            st.dataframe(df_bio, use_container_width=True)
+            
+            st.write("### 🗑️ Elimina un ospite specifico")
+            col_del_bio_id, col_del_bio_btn = st.columns(2)
+            with col_del_bio_id:
+                riga_bio_da_eliminare = st.number_input("ID ospite da eliminare:", min_value=0, max_value=len(df_bio)-1, step=1)
+            with col_del_bio_btn:
+                st.write(" ")
+                st.write(" ")
+                if st.button("🗑️ Elimina Ospite Selezionato"):
+                    df_bio_mod = pd.read_csv(BIO_FILE).drop(index=riga_bio_da_eliminare).reset_index(drop=True)
+                    df_bio_mod.to_csv(BIO_FILE, index=False)
+                    st.success("Ospite rimosso!")
+                    st.rerun()
+        else:
+            st.info("Nessun abitante inserito.")
+
+# ==================== TAB 3: GALLERIA FOTO ====================
+with tab_galleria:
+    st.subheader("📸 Diario Fotografico")
+    foto_caricata = st.file_uploader("Scegli una foto", type=["jpg", "jpeg", "png"])
+    if foto_caricata is not None:
+        st.image(foto_caricata, use_container_width=True)

@@ -1,4 +1,3 @@
-
 const client = window.supabaseClient;
 
 const loginForm = document.getElementById("login-form");
@@ -1419,7 +1418,6 @@ function mostraNatiRegistro(elenco) {
             "Nascita",
             "Inanellamento",
             "Svezzamento",
-            "Coppia",
             "Stagione",
             "Covata"
         ]
@@ -1453,7 +1451,6 @@ function mostraNatiRegistro(elenco) {
         creaCella(riga, formattaData(soggetto.data_nascita));
         creaCella(riga, formattaData(soggetto.data_inanellamento));
         creaCella(riga, formattaData(soggetto.data_svezzamento));
-        creaCella(riga, soggetto.coppia_codice || "—");
         creaCella(riga, soggetto.anno || "—");
 
         creaCella(

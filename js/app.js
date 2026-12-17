@@ -1423,24 +1423,53 @@ function mostraNatiRegistro(elenco) {
         ]
     );
 
-    // Tabella più compatta: intestazioni su una sola riga e colonne proporzionate.
+    // Larghezze in pixel calibrate sul contenuto reale di ogni colonna.
+    // La tabella mantiene una larghezza leggibile e scorre orizzontalmente
+    // quando lo schermo non è sufficiente: nessuna colonna viene schiacciata.
     contenitore.style.overflowX = "auto";
-    const larghezzeColonne = [24, 5, 6, 7, 5, 8, 9, 8, 7, 8, 5, 4, 4];
+    contenitore.style.overflowY = "hidden";
+
+    const larghezzeColonne = [
+        90,  // RNA
+        95,  // Anno anello
+        105, // Numero anello
+        120, // Stato
+        65,  // Sesso
+        145, // Specie
+        190, // Mutazione
+        180, // Provenienza
+        105, // Nascita
+        115, // Inanellamento
+        110, // Svezzamento
+        90,  // Stagione
+        90   // Covata
+    ];
+
     const colgroup = document.createElement("colgroup");
+
     larghezzeColonne.forEach(larghezza => {
         const colonna = document.createElement("col");
-        colonna.style.width = larghezza + "%";
+        colonna.style.width = larghezza + "px";
         colgroup.appendChild(colonna);
     });
-    contenitore.querySelector("table").style.tableLayout = "fixed";
-    contenitore.querySelector("table").style.width = "100%";
-    contenitore.querySelector("table").prepend(colgroup);
+
+    const tabella = contenitore.querySelector("table");
+    tabella.style.tableLayout = "fixed";
+    tabella.style.width = "1500px";
+    tabella.style.minWidth = "1500px";
+    tabella.style.maxWidth = "none";
+    tabella.prepend(colgroup);
+
     contenitore.querySelectorAll("th, td").forEach(cella => {
-        cella.style.whiteSpace = "nowrap";
-        cella.style.padding = "7px 5px";
+        cella.style.whiteSpace = "normal";
+        cella.style.overflowWrap = "anywhere";
+        cella.style.wordBreak = "normal";
+        cella.style.verticalAlign = "top";
+        cella.style.boxSizing = "border-box";
+        cella.style.padding = "8px 7px";
         cella.style.fontSize = "12px";
-        cella.style.overflow = "hidden";
-        cella.style.textOverflow = "ellipsis";
+        cella.style.overflow = "visible";
+        cella.style.textOverflow = "clip";
     });
 
     elenco.forEach(soggetto => {

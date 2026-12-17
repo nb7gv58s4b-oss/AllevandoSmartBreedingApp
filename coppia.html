@@ -289,7 +289,7 @@ margin:4px 0;
 <p class="muted">Consulta i rapporti genealogici tra i riproduttori del tuo archivio e registra eventuali parentele dichiarate o documentate.</p>
 <div class="setup-intro">
 <strong>Informazioni genealogiche</strong>
-<p class="muted">Le relazioni ricostruite dai genitori registrati sono distinte dalle dichiarazioni dell'allevatore e dalle informazioni documentali. Le dichiarazioni non modificano il calcolo della consanguineità.</p>
+<p class="muted">Il controllo confronta i genitori registrati dei due riproduttori. I soggetti senza genitori conosciuti sono considerati fondatori: la genealogia parte da loro e non vengono attribuiti legami non documentati. Le dichiarazioni dell’allevatore e i documenti restano distinti dai legami ricostruiti automaticamente.</p>
 </div>
 
 <h3>Consultazione della parentela</h3>
@@ -1044,6 +1044,7 @@ if(righe.length===0){mostraStatoConsanguineita("Il database non ha restituito ri
 const riepilogo=righe[0];
 const antenatiComuni=righe.filter(r=>r.antenato_id);
 const incompleta=riepilogo.genealogia_incompleta===true;
+const anomaliaGenealogica=riepilogo.anomalia_genealogica===true;
 const coefficiente=Number(riepilogo.coefficiente_parziale_percentuale||0);
 const risultato=document.createElement("div");
 const coeff=document.createElement("p");
@@ -1079,15 +1080,20 @@ nessuno.textContent="Nessun antenato comune trovato tra quelli registrati. Se ma
 risultato.appendChild(nessuno);
 }
 
-if(incompleta){
+if(incompleta && anomaliaGenealogica){
 const avviso=document.createElement("div");
 avviso.className="consanguinityStatus consanguinityWarning";
-avviso.textContent="Genealogia non completa: per uno o più antenati mancano informazioni. La percentuale considera soltanto i dati presenti e non esclude altri legami di parentela.";
+avviso.textContent="Controlla la genealogia: per uno o più soggetti risultano mancanti informazioni sui genitori che potrebbero essere registrate. Il coefficiente considera i legami conosciuti e potrebbe non rilevare altra parentela.";
 risultato.appendChild(avviso);
+}else if(incompleta){
+const informazione=document.createElement("div");
+informazione.className="consanguinityStatus consanguinityInfo";
+informazione.textContent="La genealogia arriva a uno o più soggetti senza genitori registrati oppure al limite di 10 generazioni. Se si tratta di fondatori di cui non conosci i genitori, è una situazione normale: il calcolo considera i legami conosciuti e non può escludere parentele non note.";
+risultato.appendChild(informazione);
 }else{
 const completo=document.createElement("div");
 completo.className="consanguinityStatus consanguinitySuccess";
-completo.textContent="Le generazioni controllate risultano complete. Non sono stati rilevati altri antenati comuni nei dati esaminati.";
+completo.textContent="Le generazioni controllate risultano complete entro il limite di 10 generazioni. Non sono stati rilevati altri antenati comuni nei dati esaminati.";
 risultato.appendChild(completo);
 }
 area.replaceChildren(risultato);

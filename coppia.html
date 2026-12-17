@@ -266,7 +266,7 @@ margin:4px 0;
 <p class="muted small">Le specie dei due soggetti sono indipendenti: possono essere anche diverse, ad esempio per la formazione di ibridi. Selezionando un soggetto, la mutazione registrata viene compilata automaticamente. I soggetti già sincronizzati non vengono mostrati due volte.</p>
 <div id="consanguinityPanel" class="consanguinityPanel hidden">
 <h3>Controllo genealogico della coppia</h3>
-<p class="muted">Il controllo confronta gli antenati registrati dei due soggetti selezionati. Il risultato dipende dalla completezza della genealogia disponibile.</p>
+<p class="muted">Il controllo confronta gli antenati registrati del maschio e della femmina. Se trova antenati comuni, mostra quanto sono lontani da ciascun riproduttore. Il risultato è affidabile solo nei limiti dei dati genealogici inseriti.</p>
 <div id="consanguinityResult" aria-live="polite"></div>
 </div>
 <button id="breedersButton" type="submit">Salva riproduttori della stagione</button>
@@ -1048,7 +1048,7 @@ const coefficiente=Number(riepilogo.coefficiente_parziale_percentuale||0);
 const risultato=document.createElement("div");
 const coeff=document.createElement("p");
 coeff.className="consanguinityCoefficient";
-coeff.textContent="Coefficiente parziale documentato: "+coefficiente.toFixed(6).replace(".",",")+"%";
+coeff.textContent=(incompleta?"Coefficiente sui dati registrati: ":"Coefficiente di consanguineità: ")+coefficiente.toFixed(6).replace(".",",")+"%";
 risultato.appendChild(coeff);
 
 if(antenatiComuni.length){
@@ -1061,37 +1061,33 @@ risultato.appendChild(document.createElement("p")).textContent="Antenati comuni 
 const tabella=document.createElement("table");
 tabella.className="consanguinityTable";
 const intestazione=document.createElement("tr");
-["Antenato","Generazioni maschio","Generazioni femmina","Contributo"].forEach(testo=>{
+["Antenato comune","Distanza dal maschio","Distanza dalla femmina","Contributo stimato"].forEach(testo=>{
 const th=document.createElement("th");th.textContent=testo;intestazione.appendChild(th);
 });
 tabella.appendChild(intestazione);
 
 antenatiComuni.forEach(a=>{
 aggiungiRigaConsanguineita(tabella,[a.antenato_anello||"Non indicato",a.generazioni_dal_maschio,a.generazioni_dalla_femmina,Number(a.contributo_percentuale||0).toFixed(6).replace(".",",")+"%"]);
-const dettaglio=document.createElement("tr");
-const cella=document.createElement("td");
-cella.colSpan=4;
-cella.textContent="Maschio: "+a.percorso_maschio+" | Femmina: "+a.percorso_femmina;
-dettaglio.appendChild(cella);
-tabella.appendChild(dettaglio);
+/* I percorsi tecnici del database non vengono mostrati: le distanze
+   nelle colonne sopra sono più semplici da leggere. */
 });
 risultato.appendChild(tabella);
 }else{
 const nessuno=document.createElement("div");
 nessuno.className="consanguinityStatus consanguinityInfo";
-nessuno.textContent="Nessun antenato comune individuato nei dati genealogici registrati.";
+nessuno.textContent="Nessun antenato comune trovato tra quelli registrati. Se mancano dati genealogici, potrebbero esserci altri legami non ancora visibili.";
 risultato.appendChild(nessuno);
 }
 
 if(incompleta){
 const avviso=document.createElement("div");
 avviso.className="consanguinityStatus consanguinityWarning";
-avviso.textContent="GENEALOGIA INCOMPLETA: mancano informazioni su una o più generazioni. Il coefficiente è soltanto parziale e non permette di escludere altra consanguineità.";
+avviso.textContent="Genealogia non completa: per uno o più antenati mancano informazioni. La percentuale considera soltanto i dati presenti e non esclude altri legami di parentela.";
 risultato.appendChild(avviso);
 }else{
 const completo=document.createElement("div");
 completo.className="consanguinityStatus consanguinitySuccess";
-completo.textContent="Le generazioni esaminate risultano complete entro il limite di profondità impostato.";
+completo.textContent="Le generazioni controllate risultano complete. Non sono stati rilevati altri antenati comuni nei dati esaminati.";
 risultato.appendChild(completo);
 }
 area.replaceChildren(risultato);

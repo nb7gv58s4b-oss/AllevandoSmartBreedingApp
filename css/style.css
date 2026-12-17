@@ -870,3 +870,27 @@ input:focus, select:focus {
     max-width: 100% !important;
     table-layout: fixed !important;
 }
+
+
+/* REGISTRO GENERALE SOGGETTI: larghezze reali per contenuto.
+   La tabella è più larga del contenitore e scorre in orizzontale:
+   le colonne non vengono compresse per entrare a forza nello schermo. */
+#lista-nati .table-responsive {
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+}
+
+#lista-nati .responsive-table.tabella-nati {
+    width: 1500px !important;
+    min-width: 1500px !important;
+    max-width: none !important;
+    table-layout: fixed !important;
+}
+
+#lista-nati .responsive-table.tabella-nati th,
+#lista-nati .responsive-table.tabella-nati td {
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+    word-break: normal !important;
+    text-overflow: clip !important;
+}

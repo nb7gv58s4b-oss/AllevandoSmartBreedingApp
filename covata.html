@@ -961,11 +961,27 @@ function renderChickCards(){
   const notes=makeField("Note","chick-edit-notes-"+chick.id,"textarea",chick.note);
   card.appendChild(notes.wrap);
 
+  const actions=makeElement("div","actions");
+
   const save=makeElement("button","","Salva modifiche pullo");
   save.type="button";
   save.addEventListener("click",()=>updateChick(chick.id,save));
-  card.appendChild(save);
+  actions.appendChild(save);
 
+  const statoPullo=String(chick.stato||"Vivo").trim().toLowerCase();
+  if(!chick.riproduttore_id&&statoPullo==="vivo"){
+   const transfer=makeElement("button","secondary","Trasferisci ai riproduttori");
+   transfer.type="button";
+   transfer.addEventListener("click",()=>transferChick(chick.id,transfer));
+   actions.appendChild(transfer);
+  }else if(chick.riproduttore_id){
+   card.appendChild(makeElement(
+    "p","muted small",
+    "Questo soggetto è già presente nell'archivio riproduttori."
+   ));
+  }
+
+  card.appendChild(actions);
   area.appendChild(card);
  });
 }
@@ -1386,6 +1402,55 @@ async function updateChick(id,button){
   message("globalMessage","Errore aggiornamento pullo: "+error.message,"error");
  }finally{
   button.disabled=false;
+ }
+}
+
+/* TRASFERIMENTO MANUALE AI RIPRODUTTORI */
+
+async function transferChick(id,button){
+ const chick=pulli.find(item=>item.id===id);
+ if(!chick)return;
+
+ if(chick.riproduttore_id){
+  message("globalMessage","Questo pullo è già collegato all'archivio riproduttori.","error");
+  return;
+ }
+
+ if(String(chick.stato||"Vivo").trim().toLowerCase()!=="vivo"){
+  message("globalMessage","È possibile trasferire soltanto un pullo vivo.","error");
+  return;
+ }
+
+ const conferma=confirm(
+  "Vuoi trasferire questo pullo nell'archivio riproduttori?\n\n"+
+  "Il trasferimento è immediato e non dipende dall'età. " +
+  "Il sesso può restare Non determinato.\n\n"+
+  "Prima di continuare, salva eventuali modifiche ancora non salvate."
+ );
+
+ if(!conferma)return;
+
+ button.disabled=true;
+ message("globalMessage","Trasferimento del pullo in corso...");
+
+ try{
+  const {data,error}=await client.rpc("trasferisci_pullo_ai_riproduttori",{
+   p_pullo_id:id
+  });
+
+  if(error)throw error;
+
+  await refreshData();
+  message(
+   "globalMessage",
+   data?.messaggio||"Pullo trasferito correttamente ai riproduttori.",
+   "success"
+  );
+
+ }catch(error){
+  message("globalMessage","Errore durante il trasferimento: "+error.message,"error");
+ }finally{
+  if(button.isConnected)button.disabled=false;
  }
 }
 

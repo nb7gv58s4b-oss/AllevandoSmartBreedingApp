@@ -1694,4 +1694,76 @@ try{
 const {data:result,error}=await client.rpc("crea_covata_per_coppia",{
 p_coppia_id:coppia.id,
 p_anno_id:stagioneId,
-p_nume	
+p_numero:numero,
+p_gabbia:gabbiaCoppia||null,
+p_data_deposizione:dataDeposizione||null
+});
+if(error)throw new Error(error.message);
+if(!result||result.successo!==true)throw new Error(result?.errore||"Impossibile creare la covata.");
+$("newCovataForm").reset();
+message("newCovataMessage","Covata creata correttamente. Genitori storici e gabbia salvati.","success");
+await loadSheet(stagioneId);
+}catch(error){
+message("newCovataMessage","Errore: "+error.message,"error");
+}finally{
+button.disabled=false;
+button.textContent="Crea covata";
+}
+});
+
+// --------------------------------------------------
+// CAMBIO STAGIONE
+// --------------------------------------------------
+
+$("seasonSelect").addEventListener("change",renderSeason);
+
+// --------------------------------------------------
+// LOGIN
+// --------------------------------------------------
+
+$("loginForm").addEventListener("submit",async e=>{
+e.preventDefault();
+message("loginMessage","Accesso in corso...");
+const {error}=await client.auth.signInWithPassword({
+email:$("email").value.trim(),
+password:$("password").value
+});
+if(error){message("loginMessage",error.message,"error");return}
+await gestisciAccesso();
+});
+
+// --------------------------------------------------
+// AVVIO
+// --------------------------------------------------
+
+if(!client){
+hide("loading");
+message("globalMessage","Connessione Supabase non inizializzata.","error");
+return;
+}
+
+if(!codiceTag){
+hide("loading");
+message("globalMessage","Codice NFC mancante nel collegamento.","error");
+return;
+}
+
+const {data:sessionData,error:sessionError}=await client.auth.getSession();
+hide("loading");
+
+if(sessionError){
+message("globalMessage",sessionError.message,"error");
+return;
+}
+
+if(!sessionData.session){
+show("login");
+}else{
+await gestisciAccesso();
+}
+
+})();
+</script>
+
+</body>
+</html>

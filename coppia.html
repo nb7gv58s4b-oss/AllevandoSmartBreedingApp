@@ -1103,6 +1103,29 @@ area.replaceChildren(risultato);
 // CARICAMENTO SOGGETTI DISPONIBILI
 // --------------------------------------------------
 
+// Un pullo diventa selezionabile come riproduttore solo dal compimento dei sei mesi.
+ // Il confronto usa date senza conversioni di fuso orario e applica la stessa regola
+ // calendariale del database (sottrazione di sei mesi con gestione fine mese).
+function haCompiutoSeiMesi(dataNascita){
+if(!dataNascita||typeof dataNascita!=="string")return false;
+const match=dataNascita.match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);
+if(!match)return false;
+const anno=Number(match[1]);
+const mese=Number(match[2])-1;
+const giorno=Number(match[3]);
+const nascita=new Date(Date.UTC(anno,mese,giorno));
+if(nascita.getUTCFullYear()!==anno||nascita.getUTCMonth()!==mese||nascita.getUTCDate()!==giorno)return false;
+const oggi=new Date();
+const oggiUtc=Date.UTC(oggi.getUTCFullYear(),oggi.getUTCMonth(),oggi.getUTCDate());
+const limite=new Date(oggiUtc);
+const giornoLimite=limite.getUTCDate();
+limite.setUTCDate(1);
+limite.setUTCMonth(limite.getUTCMonth()-6);
+const ultimoGiorno=new Date(Date.UTC(limite.getUTCFullYear(),limite.getUTCMonth()+1,0)).getUTCDate();
+limite.setUTCDate(Math.min(giornoLimite,ultimoGiorno));
+return nascita.getTime()<=limite.getTime();
+}
+
 async function caricaSoggettiDisponibili(){
 const maschioSelect=$("maschio_anello");
 const femminaSelect=$("femmina_anello");
@@ -1138,9 +1161,9 @@ if(covateError)throw new Error("Errore nel caricamento delle covate: "+covateErr
 const covataIds=(covate||[]).map(c=>c.id);
 
 if(covataIds.length){
-const {data:pulliData,error:pulliError}=await client.from("pulli").select("id,anello,sesso,mutazione,stato,riproduttore_id").in("covata_id",covataIds).is("riproduttore_id",null);
+const {data:pulliData,error:pulliError}=await client.from("pulli").select("id,anello,sesso,mutazione,stato,data_nascita,riproduttore_id").in("covata_id",covataIds).is("riproduttore_id",null);
 if(pulliError)throw new Error("Errore nel caricamento dei pulli: "+pulliError.message);
-pulli=pulliData||[];
+pulli=(pulliData||[]).filter(p=>haCompiutoSeiMesi(p.data_nascita));
 }
 }
 }
@@ -1671,76 +1694,4 @@ try{
 const {data:result,error}=await client.rpc("crea_covata_per_coppia",{
 p_coppia_id:coppia.id,
 p_anno_id:stagioneId,
-p_numero:numero,
-p_gabbia:gabbiaCoppia||null,
-p_data_deposizione:dataDeposizione||null
-});
-if(error)throw new Error(error.message);
-if(!result||result.successo!==true)throw new Error(result?.errore||"Impossibile creare la covata.");
-$("newCovataForm").reset();
-message("newCovataMessage","Covata creata correttamente. Genitori storici e gabbia salvati.","success");
-await loadSheet(stagioneId);
-}catch(error){
-message("newCovataMessage","Errore: "+error.message,"error");
-}finally{
-button.disabled=false;
-button.textContent="Crea covata";
-}
-});
-
-// --------------------------------------------------
-// CAMBIO STAGIONE
-// --------------------------------------------------
-
-$("seasonSelect").addEventListener("change",renderSeason);
-
-// --------------------------------------------------
-// LOGIN
-// --------------------------------------------------
-
-$("loginForm").addEventListener("submit",async e=>{
-e.preventDefault();
-message("loginMessage","Accesso in corso...");
-const {error}=await client.auth.signInWithPassword({
-email:$("email").value.trim(),
-password:$("password").value
-});
-if(error){message("loginMessage",error.message,"error");return}
-await gestisciAccesso();
-});
-
-// --------------------------------------------------
-// AVVIO
-// --------------------------------------------------
-
-if(!client){
-hide("loading");
-message("globalMessage","Connessione Supabase non inizializzata.","error");
-return;
-}
-
-if(!codiceTag){
-hide("loading");
-message("globalMessage","Codice NFC mancante nel collegamento.","error");
-return;
-}
-
-const {data:sessionData,error:sessionError}=await client.auth.getSession();
-hide("loading");
-
-if(sessionError){
-message("globalMessage",sessionError.message,"error");
-return;
-}
-
-if(!sessionData.session){
-show("login");
-}else{
-await gestisciAccesso();
-}
-
-})();
-</script>
-
-</body>
-</html>
+p_nume	

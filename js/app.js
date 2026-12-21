@@ -709,28 +709,54 @@ if (formNuovoRiproduttore) {
 async function caricaCoppie() {
     listaCoppie.textContent = "Caricamento coppie...";
 
-    const { data, error } = await client
+    // Recupera tutte le Smart Card registrate.
+    const { data: coppie, error: erroreCoppie } = await client
         .from("coppie")
-        .select(`
-            id,
-            codice,
-            maschio_anello,
-            maschio_mutazione,
-            femmina_anello,
-            femmina_mutazione,
-            created_at
-        `)
+        .select("id, codice, created_at")
         .order("created_at", { ascending: false });
 
-    if (error) {
+    if (erroreCoppie) {
         listaCoppie.textContent =
-            "Errore nel caricamento: " + error.message;
+            "Errore nel caricamento: " + erroreCoppie.message;
 
-        console.error("Errore coppie:", error);
+        console.error("Errore coppie:", erroreCoppie);
         return;
     }
 
-    coppieArchivio = data || [];
+    // Recupera esclusivamente i riproduttori della stagione selezionata.
+    const { data: stagioni, error: erroreStagioni } = await client
+        .from("anni_riproduttivi")
+        .select(`
+            coppia_id,
+            maschio_anello,
+            maschio_mutazione,
+            femmina_anello,
+            femmina_mutazione
+        `)
+        .eq("anno", annoSelezionato);
+
+    if (erroreStagioni) {
+        listaCoppie.textContent =
+            "Errore nel caricamento delle stagioni: " +
+            erroreStagioni.message;
+
+        console.error(
+            "Errore stagioni archivio coppie:",
+            erroreStagioni
+        );
+
+        return;
+    }
+
+    coppieArchivio = coppie || [];
+
+    // Associa ogni Smart Card alla propria stagione selezionata.
+    const stagioniPerCoppia = new Map(
+        (stagioni || []).map(stagione => [
+            stagione.coppia_id,
+            stagione
+        ])
+    );
 
     const totale = coppieArchivio.length;
 
@@ -769,18 +795,40 @@ async function caricaCoppie() {
     coppieArchivio.forEach(coppia => {
         const riga = document.createElement("tr");
 
-        const anelloMaschio = scomponiNumeroAnello(coppia.maschio_anello);
-        const anelloFemmina = scomponiNumeroAnello(coppia.femmina_anello);
+        // Recupera la stagione corrispondente alla Smart Card.
+        const stagione = stagioniPerCoppia.get(coppia.id);
 
-        creaCella(riga, coppia.codice || "Coppia", "table-code");
-        creaCella(riga, anelloMaschio.rna || coppia.maschio_anello || "—");
+        const anelloMaschio = scomponiNumeroAnello(
+            stagione?.maschio_anello || ""
+        );
+
+        const anelloFemmina = scomponiNumeroAnello(
+            stagione?.femmina_anello || ""
+        );
+
+        creaCella(
+            riga,
+            coppia.codice || "Coppia",
+            "table-code"
+        );
+
+        creaCella(riga, anelloMaschio.rna || "—");
         creaCella(riga, anelloMaschio.anno || "—");
         creaCella(riga, anelloMaschio.numero || "—");
-        creaCella(riga, coppia.maschio_mutazione);
-        creaCella(riga, anelloFemmina.rna || coppia.femmina_anello || "—");
+
+        creaCella(
+            riga,
+            stagione?.maschio_mutazione || "—"
+        );
+
+        creaCella(riga, anelloFemmina.rna || "—");
         creaCella(riga, anelloFemmina.anno || "—");
         creaCella(riga, anelloFemmina.numero || "—");
-        creaCella(riga, coppia.femmina_mutazione);
+
+        creaCella(
+            riga,
+            stagione?.femmina_mutazione || "—"
+        );
 
         tbody.appendChild(riga);
     });

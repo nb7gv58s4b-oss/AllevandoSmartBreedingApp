@@ -887,6 +887,8 @@ async function caricaAnniDashboard() {
 
 annoDashboard.addEventListener("change", async function() {
     annoSelezionato = Number(annoDashboard.value);
+
+    await caricaCoppie();
     await caricaDashboard();
 });
 

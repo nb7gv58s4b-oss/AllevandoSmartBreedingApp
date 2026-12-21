@@ -400,8 +400,8 @@ async function mostraDashboard(user) {
     userEmail.textContent = "Account: " + user.email;
 
     await caricaImpostazioniAllevatore(user.id);
-    await caricaCoppie();
     await caricaAnniDashboard();
+    await caricaCoppie();
     await caricaDashboard();
     await caricaRegistroNati();
 }

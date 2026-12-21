@@ -1663,7 +1663,8 @@ option.textContent=s.anno;
 $("seasonSelect").appendChild(option);
 });
 
-const stagioneDaAprire=seasonIdDaRipristinare&&stagioni.some(s=>s.id===seasonIdDaRipristinare)?seasonIdDaRipristinare:stagioni[0].id;
+const stagioneCompilata=stagioni.find(s=>valore(s.maschio_anello)&&valore(s.femmina_anello));
+const stagioneDaAprire=seasonIdDaRipristinare&&stagioni.some(s=>s.id===seasonIdDaRipristinare)?seasonIdDaRipristinare:(stagioneCompilata||stagioni[0]).id;
 $("seasonSelect").value=stagioneDaAprire;
 renderSeason();
 }

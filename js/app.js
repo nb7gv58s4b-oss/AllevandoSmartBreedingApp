@@ -14,6 +14,7 @@ const annoDashboard = document.getElementById("anno-dashboard");
 const exportPdfButton = document.getElementById("export-dashboard-pdf-button");
 const exportPdfMessage = document.getElementById("export-dashboard-pdf-message");
 const statSoggetti = document.getElementById("stat-soggetti");
+const statPulliNonTrasferiti = document.getElementById("stat-pulli-non-trasferiti");
 const statUova = document.getElementById("stat-uova");
 const statPulli = document.getElementById("stat-pulli");
 const listaPromemoria = document.getElementById("lista-promemoria");
@@ -929,6 +930,16 @@ async function caricaNumeroSoggetti() {
     }
 
     statSoggetti.textContent = data ?? 0;
+
+    if (statPulliNonTrasferiti) {
+        const { data: conteggioPulli, error: errorePulli } = await client.rpc(
+            "conta_pulli_non_trasferiti"
+        );
+        statPulliNonTrasferiti.textContent = errorePulli
+            ? "Dato non disponibile"
+            : "di cui " + (conteggioPulli ?? 0) + " pulli non trasferiti";
+        if (errorePulli) console.error("Errore conteggio pulli non trasferiti:", errorePulli);
+    }
 }
 
 async function caricaStatisticheStagione() {
@@ -1032,6 +1043,9 @@ async function caricaRegistroNati() {
                     data_inanellamento,
                     data_svezzamento,
                     stato,
+                    stato_gestionale,
+                    data_cessione,
+                    data_decesso,
                     note
                 `)
                 .order("data_nascita", {
@@ -1063,6 +1077,8 @@ async function caricaRegistroNati() {
                 specie,
                 origine,
                 stato,
+                data_cessione,
+                data_decesso,
                 data_nascita,
                 note,
                 created_at
@@ -1227,6 +1243,9 @@ async function caricaRegistroNati() {
 
                 return {
                     ...pullo,
+                    stato: pullo.stato_gestionale || (String(pullo.stato || '').toLowerCase() === 'deceduto' ? 'Deceduto' : 'Disponibile'),
+                    data_cessione: pullo.data_cessione || null,
+                    data_decesso: pullo.data_decesso || null,
                     numero_covata: covata ? covata.numero : null,
                     anno: estraiAnnoDaAnello(pullo.anello) ||
                         (stagione ? String(stagione.anno) : null),
@@ -1248,6 +1267,8 @@ async function caricaRegistroNati() {
             mutazione: soggetto.mutazione,
             specie: soggetto.specie,
             stato: soggetto.stato,
+            data_cessione: soggetto.data_cessione || null,
+            data_decesso: soggetto.data_decesso || null,
             data_nascita: soggetto.data_nascita,
             data_inanellamento: null,
             data_svezzamento: null,
@@ -1530,18 +1551,19 @@ function mostraNatiRegistro(elenco) {
         creaCella(riga, anelloSoggetto.anno || "—");
         creaCella(riga, anelloSoggetto.numero || "—");
 
-        const cellaStato = creaCella(
-            riga,
-            soggetto.stato || "Registrato"
-        );
-
-        const etichettaStato = creaElemento(
-            "span",
-            "table-status",
-            soggetto.stato || "Registrato"
-        );
-
-        cellaStato.replaceChildren(etichettaStato);
+        const cellaStato = creaCella(riga, "");
+        const selettoreStato = document.createElement("select");
+        selettoreStato.className = "registro-stato-select";
+        ["Disponibile", "Accoppiato", "Ceduto", "Deceduto"].forEach(stato => {
+            const opzione = document.createElement("option");
+            opzione.value = stato;
+            opzione.textContent = stato;
+            selettoreStato.appendChild(opzione);
+        });
+        selettoreStato.value = ["Disponibile", "Accoppiato", "Ceduto", "Deceduto"].includes(soggetto.stato)
+            ? soggetto.stato : "Disponibile";
+        selettoreStato.addEventListener("change", () => aggiornaStatoRegistro(soggetto, selettoreStato));
+        cellaStato.appendChild(selettoreStato);
 
         creaCella(riga, soggetto.sesso);
         creaCella(riga, soggetto.specie);
@@ -1564,6 +1586,55 @@ function mostraNatiRegistro(elenco) {
     });
 
     listaNati.appendChild(contenitore);
+}
+
+async function aggiornaStatoRegistro(soggetto, selettore) {
+    const nuovoStato = selettore.value;
+    const precedente = soggetto.stato || "Disponibile";
+    let dataEvento = null;
+
+    if (nuovoStato === "Ceduto" || nuovoStato === "Deceduto") {
+        const conferma = window.confirm(
+            "Stai impostando il soggetto " + soggetto.anello + " come " + nuovoStato.toLowerCase() + ".\n\n" +
+            "Se è attualmente accoppiato, il partner tornerà automaticamente Disponibile.\n" +
+            "Le covate e lo storico resteranno conservati.\n\nVuoi procedere?"
+        );
+        if (!conferma) { selettore.value = precedente; return; }
+        const richiestaData = window.prompt(
+            "Data di " + (nuovoStato === "Ceduto" ? "cessione" : "decesso") + " (facoltativa, formato AAAA-MM-GG). Lascia vuoto se non vuoi indicarla:",
+            ""
+        );
+        if (richiestaData === null) { selettore.value = precedente; return; }
+        if (richiestaData.trim()) {
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(richiestaData.trim()) || Number.isNaN(Date.parse(richiestaData.trim() + "T00:00:00"))) {
+                window.alert("Data non valida. Usa il formato AAAA-MM-GG.");
+                selettore.value = precedente; return;
+            }
+            dataEvento = richiestaData.trim();
+        }
+    }
+
+    selettore.disabled = true;
+    const { data, error } = await client.rpc("aggiorna_stato_soggetto", {
+        p_tipo_record: soggetto.tipo_record,
+        p_soggetto_id: soggetto.id,
+        p_nuovo_stato: nuovoStato,
+        p_data_evento: dataEvento
+    });
+    selettore.disabled = false;
+
+    if (error || !data?.success) {
+        console.error("Errore aggiornamento stato soggetto:", error || data);
+        window.alert("Non è stato possibile aggiornare lo stato: " + (error?.message || data?.messaggio || "errore sconosciuto"));
+        selettore.value = precedente;
+        return;
+    }
+
+    soggetto.stato = nuovoStato;
+    soggetto.data_cessione = nuovoStato === "Ceduto" ? dataEvento : null;
+    soggetto.data_decesso = nuovoStato === "Deceduto" ? dataEvento : null;
+    await caricaRegistroNati();
+    await caricaNumeroSoggetti();
 }
 
 ricercaNati.addEventListener("input", applicaFiltriRegistro);

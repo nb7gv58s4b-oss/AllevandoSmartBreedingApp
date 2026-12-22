@@ -343,11 +343,12 @@ non soltanto la covata attualmente aperta.
 <p id="emptyCountMessage" class="muted small">Calcolo dei dati in corso...</p>
 </div>
 
-<p class="dangerWarning">
-Prima della cancellazione, il sistema crea un backup dei dati.
-Vengono conservati l'account, tutti i riproduttori e tutte le Smart Card e i QR assegnati all'allevatore.
-Le card vengono scollegate dai vecchi dati e restano disponibili per un nuovo utilizzo.
-</p>
+<div class="dangerWarning">
+<strong>Prima di procedere:</strong> esporta e salva il PDF della scheda, se desideri conservarne una copia.
+<strong>La procedura non crea alcun backup.</strong> Dopo la conferma, la coppia e i dati riproduttivi collegati a questa Smart Card verranno eliminati definitivamente e non potranno essere recuperati.
+</div>
+
+<p class="muted small">L'account dell'allevatore e l'archivio generale dei riproduttori non coinvolti nella cancellazione restano disponibili. La Smart Card/QR viene scollegata e può essere configurata nuovamente.</p>
 
 <div class="dangerConfirm">
 <form id="emptySheetForm">
@@ -1589,10 +1590,11 @@ $("emptySheetForm").addEventListener("submit",async e=>{
 
  const risposta=window.confirm(
   "ATTENZIONE!\n\n"+
-  "Stai per cancellare l'intera coppia e TUTTE le sue stagioni, covate, uova e pulli.\n\n"+
-  "Prima verrà creato un backup.\n"+
-  "Account, riproduttori e Smart Card/QR verranno conservati.\n\n"+
-  "Vuoi procedere?"
+  "Stai per eliminare definitivamente l'intera coppia e TUTTE le sue stagioni, covate, uova e pulli.\n\n"+
+  "Prima di continuare, assicurati di aver esportato e salvato il PDF della scheda, se vuoi conservarne una copia.\n\n"+
+  "ATTENZIONE: non verrà creato alcun backup e i dati eliminati non potranno essere recuperati.\n\n"+
+  "Account e Smart Card/QR resteranno disponibili; la Smart Card verrà scollegata dai dati eliminati.\n\n"+
+  "Vuoi procedere con la cancellazione definitiva?"
  );
 
  if(!risposta)return;
@@ -1630,7 +1632,7 @@ $("emptySheetForm").addEventListener("submit",async e=>{
    throw new Error("Sessione non disponibile dopo la verifica della password.");
   }
 
-  message("emptySheetMessage","Identità verificata. Creazione backup e cancellazione in corso...","muted");
+  message("emptySheetMessage","Identità verificata. Cancellazione definitiva in corso. Non chiudere la pagina...","muted");
 
   const {data,error}=await client.rpc("svuota_scheda_da_tag",{
    p_codice:tag
@@ -1651,7 +1653,7 @@ $("emptySheetForm").addEventListener("submit",async e=>{
 
   message(
    "emptySheetMessage",
-   "Operazione completata. La scheda è stata svuotata e il backup è stato creato. Apertura della configurazione della coppia...",
+   "Operazione completata. La coppia e i dati collegati sono stati eliminati definitivamente. Nessun backup è stato creato. Apertura della configurazione della Smart Card...",
    "success"
   );
 

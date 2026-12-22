@@ -1044,6 +1044,7 @@ async function caricaRegistroNati() {
                     data_svezzamento,
                     stato,
                     stato_gestionale,
+                    riproduttore_id,
                     data_cessione,
                     data_decesso,
                     note
@@ -1086,6 +1087,41 @@ async function caricaRegistroNati() {
             .order("created_at", { ascending: false });
 
         if (erroreRiproduttori) throw erroreRiproduttori;
+
+        // 2B. CALCOLA I SOGGETTI ACCOPPIATI NELLA STAGIONE SELEZIONATA.
+        // Accoppiato è uno stato derivato: non viene salvato nell'archivio.
+        const { data: stagioniCorrenti, error: erroreStagioniCorrenti } = await client
+            .from("anni_riproduttivi")
+            .select("maschio_soggetto_id, femmina_soggetto_id")
+            .eq("anno", String(annoSelezionato));
+
+        if (erroreStagioniCorrenti) throw erroreStagioniCorrenti;
+
+        const statoBasePerId = new Map();
+        (riproduttori || []).forEach(s => {
+            statoBasePerId.set(s.id, s.stato === "Venduto" ? "Ceduto" : (s.stato || "Disponibile"));
+        });
+        tuttiIPulli.forEach(p => {
+            if (p.riproduttore_id) {
+                const stato = p.stato_gestionale ||
+                    (String(p.stato || "").trim().toLowerCase() === "deceduto" ? "Deceduto" : "Disponibile");
+                statoBasePerId.set(p.riproduttore_id, stato);
+            }
+        });
+
+        const idsAccoppiati = new Set();
+        (stagioniCorrenti || []).forEach(stagione => {
+            const maschioId = stagione.maschio_soggetto_id;
+            const femminaId = stagione.femmina_soggetto_id;
+            if (
+                maschioId && femminaId &&
+                statoBasePerId.get(maschioId) === "Disponibile" &&
+                statoBasePerId.get(femminaId) === "Disponibile"
+            ) {
+                idsAccoppiati.add(maschioId);
+                idsAccoppiati.add(femminaId);
+            }
+        });
 
         // 3. RECUPERA LE COVATE DI PROVENIENZA DEI PULLI
         // INCLUDENDO I COLLEGAMENTI AI DUE GENITORI
@@ -1243,7 +1279,12 @@ async function caricaRegistroNati() {
 
                 return {
                     ...pullo,
-                    stato: pullo.stato_gestionale || (String(pullo.stato || '').toLowerCase() === 'deceduto' ? 'Deceduto' : 'Disponibile'),
+                    stato: (() => {
+                        const base = pullo.stato_gestionale ||
+                            (String(pullo.stato || '').trim().toLowerCase() === 'deceduto' ? 'Deceduto' : 'Disponibile');
+                        return base === 'Disponibile' && pullo.riproduttore_id && idsAccoppiati.has(pullo.riproduttore_id)
+                            ? 'Accoppiato' : base;
+                    })(),
                     data_cessione: pullo.data_cessione || null,
                     data_decesso: pullo.data_decesso || null,
                     numero_covata: covata ? covata.numero : null,
@@ -1266,7 +1307,10 @@ async function caricaRegistroNati() {
             sesso: soggetto.sesso,
             mutazione: soggetto.mutazione,
             specie: soggetto.specie,
-            stato: soggetto.stato,
+            stato: (() => {
+                const base = soggetto.stato === "Venduto" ? "Ceduto" : (soggetto.stato || "Disponibile");
+                return base === "Disponibile" && idsAccoppiati.has(soggetto.id) ? "Accoppiato" : base;
+            })(),
             data_cessione: soggetto.data_cessione || null,
             data_decesso: soggetto.data_decesso || null,
             data_nascita: soggetto.data_nascita,
@@ -1558,6 +1602,7 @@ function mostraNatiRegistro(elenco) {
             const opzione = document.createElement("option");
             opzione.value = stato;
             opzione.textContent = stato;
+            if (stato === "Accoppiato") opzione.disabled = true;
             selettoreStato.appendChild(opzione);
         });
         selettoreStato.value = ["Disponibile", "Accoppiato", "Ceduto", "Deceduto"].includes(soggetto.stato)
@@ -1596,22 +1641,17 @@ async function aggiornaStatoRegistro(soggetto, selettore) {
     if (nuovoStato === "Ceduto" || nuovoStato === "Deceduto") {
         const conferma = window.confirm(
             "Stai impostando il soggetto " + soggetto.anello + " come " + nuovoStato.toLowerCase() + ".\n\n" +
-            "Se è attualmente accoppiato, il partner tornerà automaticamente Disponibile.\n" +
+            "La data dell'evento sarà registrata automaticamente con la data odierna.\n" +
             "Le covate e lo storico resteranno conservati.\n\nVuoi procedere?"
         );
         if (!conferma) { selettore.value = precedente; return; }
-        const richiestaData = window.prompt(
-            "Data di " + (nuovoStato === "Ceduto" ? "cessione" : "decesso") + " (facoltativa, formato AAAA-MM-GG). Lascia vuoto se non vuoi indicarla:",
-            ""
-        );
-        if (richiestaData === null) { selettore.value = precedente; return; }
-        if (richiestaData.trim()) {
-            if (!/^\d{4}-\d{2}-\d{2}$/.test(richiestaData.trim()) || Number.isNaN(Date.parse(richiestaData.trim() + "T00:00:00"))) {
-                window.alert("Data non valida. Usa il formato AAAA-MM-GG.");
-                selettore.value = precedente; return;
-            }
-            dataEvento = richiestaData.trim();
-        }
+
+        const oggi = new Date();
+        dataEvento = [
+            oggi.getFullYear(),
+            String(oggi.getMonth() + 1).padStart(2, "0"),
+            String(oggi.getDate()).padStart(2, "0")
+        ].join("-");
     }
 
     selettore.disabled = true;

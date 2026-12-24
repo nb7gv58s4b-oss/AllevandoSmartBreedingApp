@@ -162,6 +162,26 @@
 
         </section>
 
+        <!-- RICERCA GENEALOGICA -->
+        <section class="section-block" id="ricerca-genealogica-section">
+            <div class="section-title">
+                <div>
+                    <p class="eyebrow">ARCHIVIO GENEALOGICO</p>
+                    <h2>Ricerca genealogica</h2>
+                    <p>Cerca un soggetto tramite il numero completo dell'anello e consulta i legami biologici e le dichiarazioni di parentela in due sezioni separate.</p>
+                </div>
+            </div>
+            <form id="form-ricerca-genealogica" style="display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap">
+                <div style="display:flex;flex-direction:column;gap:6px;flex:1;min-width:240px">
+                    <label for="ricerca-genealogica-anello">Numero completo dell'anello</label>
+                    <input type="search" id="ricerca-genealogica-anello" required autocomplete="off" placeholder="Es. ABC123-2026-015">
+                </div>
+                <button type="submit" id="pulsante-ricerca-genealogica" style="height:44px">Cerca genealogia</button>
+            </form>
+            <p id="ricerca-genealogica-message" role="status" aria-live="polite"></p>
+            <div id="risultato-ricerca-genealogica" aria-live="polite"></div>
+        </section>
+
         <!-- ARCHIVIO COPPIE IN SOLA VISUALIZZAZIONE -->
 
         <section class="section-block" id="coppie-section">

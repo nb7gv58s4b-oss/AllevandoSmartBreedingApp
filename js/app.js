@@ -27,6 +27,13 @@ const ricercaNati = document.getElementById("ricerca-nati");
 const filtroAnnoNati = document.getElementById("filtro-anno-nati");
 const filtroCoppiaNati = document.getElementById("filtro-coppia-nati");
 
+// Ricerca genealogica dalla Dashboard
+const formRicercaGenealogica = document.getElementById("form-ricerca-genealogica");
+const inputRicercaGenealogica = document.getElementById("ricerca-genealogica-anello");
+const pulsanteRicercaGenealogica = document.getElementById("pulsante-ricerca-genealogica");
+const messaggioRicercaGenealogica = document.getElementById("ricerca-genealogica-message");
+const risultatoRicercaGenealogica = document.getElementById("risultato-ricerca-genealogica");
+
 // Nuovo riproduttore
 const formNuovoRiproduttore = document.getElementById("form-nuovo-riproduttore");
 const messaggioNuovoRiproduttore = document.getElementById("nuovo-riproduttore-message");
@@ -2069,6 +2076,255 @@ async function dashboardPdfCaricaDichiarazioni(idsSoggetti, userId) {
     }
 
     return [...dichiarazioni.values()];
+}
+
+// --------------------------------------------------
+// RICERCA GENEALOGICA DALLA DASHBOARD
+// La genealogia biologica deriva esclusivamente da padre_id/madre_id.
+// Le dichiarazioni manuali restano visualizzate separatamente.
+// --------------------------------------------------
+
+function genealogiaNormalizzaAnello(valore) {
+    return String(valore || "").trim().toUpperCase().replace(/\s+/g, "");
+}
+
+function genealogiaCreaElemento(tag, testo, stile = "") {
+    const elemento = document.createElement(tag);
+    if (testo !== undefined && testo !== null) elemento.textContent = String(testo);
+    if (stile) elemento.style.cssText = stile;
+    return elemento;
+}
+
+function genealogiaEtichettaSoggetto(soggetto) {
+    if (!soggetto) return "Soggetto non presente nell'archivio";
+    const dettagli = [soggetto.anello || "Anello non indicato", soggetto.sesso, soggetto.specie]
+        .filter(Boolean);
+    return dettagli.join(" · ");
+}
+
+function genealogiaAggiungiRiga(contenitore, titolo, soggetto, livello, relazione) {
+    const riga = genealogiaCreaElemento("div", "", "padding:10px 12px;border:1px solid #dfe7e1;border-radius:8px;background:#fff;margin:6px 0;");
+    const intestazione = genealogiaCreaElemento("strong", relazione + (livello > 1 ? " — generazione " + livello : ""), "display:block;color:#285b3d;margin-bottom:3px;");
+    const dettaglio = genealogiaCreaElemento("span", genealogiaEtichettaSoggetto(soggetto), "color:#26352c;");
+    riga.append(intestazione, dettaglio);
+    contenitore.appendChild(riga);
+}
+
+async function genealogiaCaricaTuttiRiproduttori(userId) {
+    return await dashboardPdfCaricaPagine(
+        () => client
+            .from("riproduttori")
+            .select("id,user_id,anello,sesso,specie,mutazione,data_nascita,padre_id,madre_id,origine,stato")
+            .eq("user_id", userId)
+            .order("anello", { ascending: true }),
+        "Lettura archivio genealogico"
+    );
+}
+
+async function cercaGenealogiaDashboard(anelloCercato) {
+    risultatoRicercaGenealogica.replaceChildren();
+    messaggioRicercaGenealogica.textContent = "Ricerca in corso...";
+    messaggioRicercaGenealogica.style.color = "#52645a";
+
+    const { data: userData, error: userError } = await client.auth.getUser();
+    if (userError || !userData?.user?.id) {
+        throw new Error("Sessione non valida. Effettua nuovamente l'accesso.");
+    }
+    const userId = userData.user.id;
+
+    const riproduttori = await genealogiaCaricaTuttiRiproduttori(userId);
+    const mappa = new Map(riproduttori.map(s => [s.id, { ...s, tipo_archivio: "riproduttore" }]));
+
+    // Integra anche i pulli non ancora collegati a un record riproduttore.
+    // I genitori biologici sono ricavati esclusivamente dalla covata di provenienza.
+    const pulli = await dashboardPdfCaricaPagine(
+        () => client
+            .from("pulli")
+            .select("id,covata_id,anello,sesso,mutazione,data_nascita,stato,riproduttore_id")
+            .order("data_nascita", { ascending: true, nullsFirst: true }),
+        "Lettura dei pulli per la genealogia"
+    );
+    const covate = await dashboardPdfCaricaPagine(
+        () => client
+            .from("covate")
+            .select("id,maschio_soggetto_id,femmina_soggetto_id"),
+        "Lettura delle covate per la genealogia"
+    );
+    const covatePerId = new Map(covate.map(c => [c.id, c]));
+
+    pulli.forEach(pullo => {
+        const covata = covatePerId.get(pullo.covata_id);
+        const idNodo = pullo.riproduttore_id || ("pullo:" + pullo.id);
+        const precedente = mappa.get(idNodo) || {};
+        mappa.set(idNodo, {
+            ...precedente,
+            id: idNodo,
+            anello: precedente.anello || pullo.anello,
+            sesso: precedente.sesso || pullo.sesso,
+            mutazione: precedente.mutazione || pullo.mutazione,
+            data_nascita: precedente.data_nascita || pullo.data_nascita,
+            padre_id: precedente.padre_id || covata?.maschio_soggetto_id || null,
+            madre_id: precedente.madre_id || covata?.femmina_soggetto_id || null,
+            tipo_archivio: precedente.tipo_archivio || "pullo",
+            stato: precedente.stato || pullo.stato || null
+        });
+    });
+
+    const tutti = [...mappa.values()];
+    const chiave = genealogiaNormalizzaAnello(anelloCercato);
+    const corrispondenze = tutti.filter(s => genealogiaNormalizzaAnello(s.anello) === chiave);
+
+    if (corrispondenze.length === 0) {
+        messaggioRicercaGenealogica.textContent = "Nessun soggetto trovato nell'archivio riproduttori con questo numero di anello. Verifica di aver inserito il numero completo.";
+        messaggioRicercaGenealogica.style.color = "#8a4b08";
+        return;
+    }
+    if (corrispondenze.length > 1) {
+        messaggioRicercaGenealogica.textContent = "Attenzione: nell'archivio risultano " + corrispondenze.length + " soggetti con questo stesso anello. La ricerca è stata interrotta per evitare di associare la genealogia al soggetto sbagliato.";
+        messaggioRicercaGenealogica.style.color = "#b42318";
+        return;
+    }
+
+    const radice = corrispondenze[0];
+    const figliPerGenitore = new Map();
+    tutti.forEach(s => {
+        [s.padre_id, s.madre_id].filter(Boolean).forEach(id => {
+            if (!figliPerGenitore.has(id)) figliPerGenitore.set(id, []);
+            figliPerGenitore.get(id).push(s);
+        });
+    });
+
+    // Antenati: risalita ricorsiva con protezione dai cicli.
+    const antenati = [];
+    const visitatiAntenati = new Set([radice.id]);
+    let livello = [{ id: radice.id, livello: 0 }];
+    while (livello.length) {
+        const prossimi = [];
+        livello.forEach(voce => {
+            const soggetto = mappa.get(voce.id);
+            if (!soggetto) return;
+            const genitori = [
+                { id: soggetto.padre_id, relazione: voce.livello === 0 ? "Padre" : "Ascendente per linea paterna" },
+                { id: soggetto.madre_id, relazione: voce.livello === 0 ? "Madre" : "Ascendente per linea materna" }
+            ];
+            genitori.forEach(g => {
+                if (!g.id) return;
+                if (visitatiAntenati.has(g.id)) return;
+                visitatiAntenati.add(g.id);
+                const genitore = mappa.get(g.id) || null;
+                antenati.push({ soggetto: genitore, id: g.id, livello: voce.livello + 1, relazione: g.relazione });
+                if (genitore) prossimi.push({ id: g.id, livello: voce.livello + 1 });
+            });
+        });
+        livello = prossimi;
+    }
+
+    // Discendenti: ricerca ricorsiva tramite gli indici padre_id/madre_id.
+    const discendenti = [];
+    const visitatiDiscendenti = new Set([radice.id]);
+    let coda = [{ soggetto: radice, livello: 0 }];
+    while (coda.length) {
+        const corrente = coda.shift();
+        const figli = figliPerGenitore.get(corrente.soggetto.id) || [];
+        figli.forEach(figlio => {
+            if (visitatiDiscendenti.has(figlio.id)) return;
+            visitatiDiscendenti.add(figlio.id);
+            const livelloFiglio = corrente.livello + 1;
+            discendenti.push({ soggetto: figlio, livello: livelloFiglio, relazione: livelloFiglio === 1 ? "Figlio/a" : "Discendente" });
+            coda.push({ soggetto: figlio, livello: livelloFiglio });
+        });
+    }
+
+    // Insieme dei soggetti biologicamente collegati, includendo la radice.
+    const idsBiologici = new Set([radice.id]);
+    antenati.forEach(x => { if (x.id) idsBiologici.add(x.id); });
+    discendenti.forEach(x => idsBiologici.add(x.soggetto.id));
+
+    const idsArchivioPerDichiarazioni = [...idsBiologici]
+        .filter(id => !String(id).startsWith("pullo:"));
+    const dichiarazioni = await dashboardPdfCaricaDichiarazioni(idsArchivioPerDichiarazioni, userId);
+    const idsEsterni = new Set();
+    dichiarazioni.forEach(d => {
+        [d.soggetto_a_id, d.soggetto_b_id, d.genitore_id, d.figlio_id]
+            .filter(Boolean).forEach(id => {
+                if (!String(id).startsWith("pullo:") && !mappa.has(id)) idsEsterni.add(id);
+            });
+    });
+    if (idsEsterni.size) {
+        const extra = await dashboardPdfCaricaPerIds("riproduttori", "id", [...idsEsterni], "Lettura soggetti delle dichiarazioni");
+        extra.filter(s => s.user_id === userId).forEach(s => mappa.set(s.id, s));
+    }
+
+    const scheda = genealogiaCreaElemento("div", "", "margin-top:18px;");
+    const titoloRadice = genealogiaCreaElemento("h3", "Soggetto cercato", "color:#285b3d;margin:0 0 8px;");
+    const origineRadice = radice.tipo_archivio === "pullo" ? " · Presente nell'archivio pulli" : " · Presente nell'archivio riproduttori";
+    const dettaglioRadice = genealogiaCreaElemento("p", genealogiaEtichettaSoggetto(radice) + origineRadice, "margin:0 0 16px;font-weight:600;");
+    scheda.append(titoloRadice, dettaglioRadice);
+
+    const sezioneBio = genealogiaCreaElemento("section", "", "margin:16px 0;padding:16px;border:1px solid #d7e3da;border-radius:10px;background:#f7faf7;");
+    sezioneBio.appendChild(genealogiaCreaElemento("h3", "Genealogia biologica", "color:#285b3d;margin:0 0 6px;"));
+    sezioneBio.appendChild(genealogiaCreaElemento("p", "Relazioni ricostruite dai campi padre e madre registrati nell'archivio. I collegamenti mancanti non vengono dedotti.", "margin:0 0 12px;color:#52645a;"));
+    sezioneBio.appendChild(genealogiaCreaElemento("h4", "Ascendenti", "margin:12px 0 6px;color:#26352c;"));
+    if (!antenati.length) sezioneBio.appendChild(genealogiaCreaElemento("p", "Nessun ascendente registrato.", "color:#66736b;"));
+    antenati.forEach(x => genealogiaAggiungiRiga(sezioneBio, "", x.soggetto, x.livello, x.relazione));
+    sezioneBio.appendChild(genealogiaCreaElemento("h4", "Discendenti", "margin:16px 0 6px;color:#26352c;"));
+    if (!discendenti.length) sezioneBio.appendChild(genealogiaCreaElemento("p", "Nessun discendente registrato.", "color:#66736b;"));
+    discendenti.forEach(x => genealogiaAggiungiRiga(sezioneBio, "", x.soggetto, x.livello, x.relazione));
+    if (antenati.some(x => !x.soggetto)) {
+        sezioneBio.appendChild(genealogiaCreaElemento("p", "Alcuni collegamenti indicano un genitore non presente nell'archivio: il relativo anello non è disponibile.", "margin-top:10px;color:#8a4b08;"));
+    }
+    scheda.appendChild(sezioneBio);
+
+    const sezioneDichiarata = genealogiaCreaElemento("section", "", "margin:16px 0;padding:16px;border:1px solid #e5dfd2;border-radius:10px;background:#fffdf8;");
+    sezioneDichiarata.appendChild(genealogiaCreaElemento("h3", "Dichiarazioni di parentela", "color:#76551c;margin:0 0 6px;"));
+    sezioneDichiarata.appendChild(genealogiaCreaElemento("p", "Relazioni inserite manualmente: sono mostrate separatamente e non vengono trattate come collegamenti biologici certi.", "margin:0 0 12px;color:#665b49;"));
+    if (!dichiarazioni.length) {
+        sezioneDichiarata.appendChild(genealogiaCreaElemento("p", "Nessuna dichiarazione manuale collegata ai soggetti di questa genealogia."));
+    } else {
+        dichiarazioni.forEach(d => {
+            const riga = genealogiaCreaElemento("article", "", "padding:12px;margin:8px 0;border:1px solid #ece5d8;border-radius:8px;background:#fff;");
+            const a = mappa.get(d.soggetto_a_id);
+            const b = mappa.get(d.soggetto_b_id);
+            riga.appendChild(genealogiaCreaElemento("strong", (d.tipo_parentela || "Parentela dichiarata").replace(/_/g, " "), "display:block;color:#76551c;margin-bottom:5px;"));
+            riga.appendChild(genealogiaCreaElemento("p", "Soggetto A: " + genealogiaEtichettaSoggetto(a), "margin:3px 0;"));
+            riga.appendChild(genealogiaCreaElemento("p", "Soggetto B: " + genealogiaEtichettaSoggetto(b), "margin:3px 0;"));
+            if (d.genitore_id || d.figlio_id) {
+                riga.appendChild(genealogiaCreaElemento("p", "Genitore: " + genealogiaEtichettaSoggetto(mappa.get(d.genitore_id)) + " | Figlio: " + genealogiaEtichettaSoggetto(mappa.get(d.figlio_id)), "margin:3px 0;"));
+            }
+            if (d.linea_parentela) riga.appendChild(genealogiaCreaElemento("p", "Linea: " + d.linea_parentela.replace(/_/g, " "), "margin:3px 0;"));
+            if (d.descrizione_parentela) riga.appendChild(genealogiaCreaElemento("p", "Descrizione: " + d.descrizione_parentela, "margin:3px 0;"));
+            if (d.provenienza) riga.appendChild(genealogiaCreaElemento("p", "Provenienza: " + d.provenienza, "margin:3px 0;"));
+            if (d.note) riga.appendChild(genealogiaCreaElemento("p", "Note: " + d.note, "margin:3px 0;"));
+            sezioneDichiarata.appendChild(riga);
+        });
+    }
+    scheda.appendChild(sezioneDichiarata);
+    risultatoRicercaGenealogica.appendChild(scheda);
+    messaggioRicercaGenealogica.textContent = "Ricerca completata per " + (radice.anello || "soggetto selezionato") + ".";
+    messaggioRicercaGenealogica.style.color = "#285b3d";
+}
+
+if (formRicercaGenealogica) {
+    formRicercaGenealogica.addEventListener("submit", async function(event) {
+        event.preventDefault();
+        const anello = inputRicercaGenealogica.value.trim();
+        if (!anello) {
+            messaggioRicercaGenealogica.textContent = "Inserisci il numero completo dell'anello.";
+            return;
+        }
+        pulsanteRicercaGenealogica.disabled = true;
+        pulsanteRicercaGenealogica.textContent = "Ricerca...";
+        try {
+            await cercaGenealogiaDashboard(anello);
+        } catch (errore) {
+            console.error("Errore ricerca genealogica:", errore);
+            messaggioRicercaGenealogica.textContent = "Ricerca non completata: " + (errore.message || "errore imprevisto");
+            messaggioRicercaGenealogica.style.color = "#b42318";
+        } finally {
+            pulsanteRicercaGenealogica.disabled = false;
+            pulsanteRicercaGenealogica.textContent = "Cerca genealogia";
+        }
+    });
 }
 
 async function esportaDashboardPDF() {
